@@ -2087,6 +2087,7 @@ function joinLobby() {
   st.lobby
     .on('presence', { event: 'sync' }, () => { refreshPresence(); if (presenceRaf) return; presenceRaf = setTimeout(() => { presenceRaf = 0; onPresenceSync(); }, 60); })
     .on('broadcast', { event: 'fp' }, ({ payload }) => onFp(payload))
+    .on('broadcast', { event: 'sig' }, ({ payload }) => { if (V.peer && V.peer.handle) V.peer.handle(payload); })
     .subscribe(status => { if (status === 'SUBSCRIBED') track(); });
 }
 let presenceRaf = 0, presenceShown = {};
@@ -2187,6 +2188,91 @@ function renderRoom() {
   main.replaceChildren(topBar(el('h1', {}, icon('i-speaker'), c.name), el('div', { class: 'topic', text: topic })),
     el('div', { class: 'room-layout' + (V.chatOpen ? ' chat-open' : ''), 'data-room': c.id }, stage, roomChatPanel(c)));
 }
+/* ---------------- conexão das calls pelo próprio Supabase (sem depender do servidor público do PeerJS) ----------------
+   Os navegadores combinam a ligação trocando mensagens pelo canal privado e autenticado "lobby".
+   A imagem e a voz continuam indo direto de um aparelho para o outro (WebRTC), como antes. */
+const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }];
+class Emitter {
+  constructor() { this._h = {}; }
+  on(ev, fn) { (this._h[ev] = this._h[ev] || []).push(fn); return this; }
+  once(ev, fn) { const w = (...a) => { this.off(ev, w); fn(...a); }; return this.on(ev, w); }
+  off(ev, fn) { this._h[ev] = (this._h[ev] || []).filter(f => f !== fn); }
+  emit(ev, ...a) { (this._h[ev] || []).slice().forEach(f => { try { f(...a); } catch (e) { console.warn(e); } }); }
+}
+function gathered(pc, max = 2500) {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  return new Promise(res => { const t = setTimeout(res, max); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+}
+class MiniCall extends Emitter {
+  constructor(owner, peer, cid, metadata) {
+    super(); this.owner = owner; this.peer = peer; this.connectionId = cid; this.metadata = metadata || {}; this.open = false; this._cands = []; this._closed = false;
+    this.peerConnection = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    // os caminhos de conexão vão todos juntos dentro da oferta/resposta (2 mensagens por ligação, sem estourar o limite do Supabase)
+    this.peerConnection.ontrack = e => { this.remoteStream = e.streams[0] || this.remoteStream || new MediaStream([e.track]); if (!e.streams[0]) this.remoteStream.addTrack(e.track); this.emit('stream', this.remoteStream); };
+    this.peerConnection.onconnectionstatechange = () => { if (this.peerConnection.connectionState === 'connected') this.open = true; };
+  }
+  async _remoteCand(c) { if (!this.peerConnection.remoteDescription) { this._cands.push(c); return; } try { await this.peerConnection.addIceCandidate(c); } catch {} }
+  async _flush() { const q = this._cands; this._cands = []; for (const c of q) { try { await this.peerConnection.addIceCandidate(c); } catch {} } }
+  async answer(stream, opts = {}) {
+    try {
+      if (stream) stream.getTracks().forEach(t => this.peerConnection.addTrack(t, stream));
+      await this.peerConnection.setRemoteDescription(this._offer); await this._flush();
+      const ans = await this.peerConnection.createAnswer();
+      if (opts.sdpTransform) ans.sdp = opts.sdpTransform(ans.sdp);
+      await this.peerConnection.setLocalDescription(ans);
+      await gathered(this.peerConnection);
+      if (this._closed) return;
+      this.owner._send(this.peer, { type: 'answer', cid: this.connectionId, sdp: this.peerConnection.localDescription.sdp });
+    } catch (e) { console.warn('answer', e); this.close(); }
+  }
+  close(silent) {
+    if (this._closed) return; this._closed = true;
+    try { this.peerConnection.close(); } catch {}
+    if (!silent) this.owner._send(this.peer, { type: 'bye', cid: this.connectionId });
+    delete this.owner.calls[this.connectionId];
+    this.emit('close');
+  }
+}
+class MiniPeer extends Emitter {
+  constructor(id) {
+    super(); this.id = id; this.calls = {}; this.destroyed = false; this.disconnected = false;
+    setTimeout(() => this._checkOpen(), 0);
+    this._timer = setInterval(() => this._checkOpen(), 1000);
+  }
+  get open() { return !this.destroyed && !!st.lobby && st.lobby.state === 'joined'; }
+  _checkOpen() { if (this.open && !this._wasOpen) { this._wasOpen = true; this.emit('open', this.id); } else if (!this.open && this._wasOpen) { this._wasOpen = false; this.emit('disconnected'); } }
+  _send(to, msg) { if (st.lobby) st.lobby.send({ type: 'broadcast', event: 'sig', payload: { ...msg, to, from: this.id } }); }
+  call(to, stream, opts = {}) {
+    const cid = 'c' + [...rand(8)].map(n => n.toString(16).padStart(2, '0')).join('');
+    const c = new MiniCall(this, to, cid, opts.metadata); this.calls[cid] = c;
+    (async () => {
+      try {
+        if (stream) stream.getTracks().forEach(t => c.peerConnection.addTrack(t, stream));
+        const offer = await c.peerConnection.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+        if (opts.sdpTransform) offer.sdp = opts.sdpTransform(offer.sdp);
+        await c.peerConnection.setLocalDescription(offer);
+        await gathered(c.peerConnection);
+        if (c._closed) return;
+        this._send(to, { type: 'offer', cid, sdp: c.peerConnection.localDescription.sdp, metadata: opts.metadata || {} });
+      } catch (e) { console.warn('call', e); c.close(); }
+    })();
+    return c;
+  }
+  async handle(m) {
+    if (this.destroyed || !m || m.to !== this.id || typeof m.cid !== 'string') return;
+    let c = this.calls[m.cid];
+    if (m.type === 'offer' && !c && typeof m.sdp === 'string') {
+      c = new MiniCall(this, m.from, m.cid, m.metadata); c._offer = { type: 'offer', sdp: m.sdp }; this.calls[m.cid] = c;
+      this.emit('call', c);
+    } else if (m.type === 'answer' && c && typeof m.sdp === 'string') {
+      try { await c.peerConnection.setRemoteDescription({ type: 'answer', sdp: m.sdp }); await c._flush(); } catch (e) { console.warn(e); }
+    } else if (m.type === 'cand' && c && m.cand) c._remoteCand(m.cand);
+    else if (m.type === 'bye' && c) c.close(true);
+  }
+  reconnect() { this._checkOpen(); }
+  destroy() { this.destroyed = true; clearInterval(this._timer); Object.values(this.calls).forEach(c => c.close()); }
+}
 async function joinRoom(id) {
   if (V.room === id) return openRoom(id);
   if (V.room) leaveRoom(true);
@@ -2196,12 +2282,12 @@ async function joinRoom(id) {
   if (!V.peer || V.peer.destroyed || V.peer.disconnected) {
     const hex = [...rand(12)].map(n => n.toString(16).padStart(2, '0')).join('');
     V.peerId = 'xodos-' + hex;
-    V.peer = new Peer(V.peerId);
+    V.peer = new MiniPeer(V.peerId);
     V.peer.on('call', onIncomingCall);
     V.peer.on('error', e => { console.warn('peer', e.type); if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'socket-closed') reconnectPeer(); });
     V.peer.on('disconnected', () => reconnectPeer());
-    await new Promise((res, rej) => { V.peer.once('open', res); setTimeout(() => rej(new Error('timeout')), 15000); }).catch(() => null);
-    if (!V.peer.open) { V.chain.raw.getTracks().forEach(t => t.stop()); V.chain = null; V.mic = null; return toast('Não deu para conectar a voz agora. Tente de novo.'); }
+    if (!V.peer.open) await new Promise((res, rej) => { V.peer.once('open', res); setTimeout(() => rej(new Error('timeout')), 15000); }).catch(() => null);
+    if (!V.peer.open) { V.chain.raw.getTracks().forEach(t => t.stop()); V.chain = null; V.mic = null; return toast('Não deu para conectar a voz agora. Confira a internet e tente de novo.'); }
   }
   V.room = id; V.muted = false; if (V.deaf) V.deaf = false;
   watch(V.mic, st.uid);
