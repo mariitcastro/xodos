@@ -2085,16 +2085,21 @@ function subscribeDb() {
 function joinLobby() {
   st.lobby = sb.channel('lobby', { config: { private: true, presence: { key: st.uid }, broadcast: { self: false } } });
   st.lobby
-    .on('presence', { event: 'sync' }, () => { if (presenceRaf) return; presenceRaf = requestAnimationFrame(() => { presenceRaf = 0; onPresenceSync(); }); })
+    .on('presence', { event: 'sync' }, () => { refreshPresence(); if (presenceRaf) return; presenceRaf = setTimeout(() => { presenceRaf = 0; onPresenceSync(); }, 60); })
     .on('broadcast', { event: 'fp' }, ({ payload }) => onFp(payload))
     .subscribe(status => { if (status === 'SUBSCRIBED') track(); });
 }
-let presenceRaf = 0;
+let presenceRaf = 0, presenceShown = {};
+function refreshPresence() {
+  if (!st.lobby || st.lobby.state !== 'joined') return; // antes de conectar, fica com a última lista boa
+  const s = st.lobby.presenceState(), next = {};
+  for (const [uid, metas] of Object.entries(s)) if (metas.length) next[uid] = metas[metas.length - 1];
+  st.presence = next; st.online = new Set(Object.keys(next));
+}
 function onPresenceSync() {
-      const before = V.room ? new Set(Object.entries(st.presence).filter(([u, p]) => p.room === V.room && u !== st.uid).map(([u]) => u)) : null;
-      const s = st.lobby.presenceState(); st.presence = {};
-      for (const [uid, metas] of Object.entries(s)) if (metas.length) st.presence[uid] = metas[metas.length - 1];
-      st.online = new Set(Object.keys(s));
+      refreshPresence();
+      const before = V.room ? new Set(Object.entries(presenceShown).filter(([u, p]) => p.room === V.room && u !== st.uid).map(([u]) => u)) : null;
+      presenceShown = { ...st.presence };
       if (before && V.room) {
         const now = new Set(Object.entries(st.presence).filter(([u, p]) => p.room === V.room && u !== st.uid).map(([u]) => u));
         if ([...now].some(u => !before.has(u))) chime([523, 784]);
@@ -2217,6 +2222,7 @@ function leaveRoom(quiet) {
 }
 function syncCalls() {
   if (!V.room || !V.peer || !V.peer.open) return;
+  refreshPresence();
   const others = Object.entries(st.presence).filter(([uid, p]) => uid !== st.uid && p.room === V.room && p.peer);
   const ids = new Map(others);
   const now = Date.now(); V.missing = V.missing || new Map();
@@ -2275,6 +2281,7 @@ function startCall(uid, peerId, kind, stream) {
   guard(call, uid, () => { call._ok = true; enableOut(call); showCall(call); if (kind === 'screen') tuneScreenSender(call); if (kind === 'cam') tuneCamSender(call); });
 }
 function onIncomingCall(call) {
+  refreshPresence();
   const meta = call.metadata || {}, uid = meta.uid, p = st.presence[uid];
   if (!V.room || !p || uid === st.uid || p.room !== V.room || p.peer !== call.peer || !['voice', 'screen', 'cam'].includes(meta.kind)) { try { call.close(); } catch {} return; }
   const key = uid + (meta.kind === 'voice' ? ':voice' : meta.kind === 'cam' ? ':cam-in' : ':screen-in');
