@@ -19,7 +19,7 @@ const st = {
   view: null, mode: 'server', msgs: new Map(), plain: new Map(), unread: new Set(),
   presence: {}, online: new Set(), lobby: null, adminUnlocked: false, db: null
 };
-const V = { screenNoAudio: new Set(), screenAudio: new Map(), screenVideos: new Map(), miniClosed: false, room: null, peer: null, peerId: null, mic: null, screen: null, muted: false, deaf: false,
+const V = { cam: null, cams: new Map(), camVideos: new Map(), camFacing: 'user', pttDown: false, chatOpen: false, chatUnread: 0, lastWatch: '', screenNoAudio: new Set(), screenAudio: new Map(), screenVideos: new Map(), miniClosed: false, room: null, peer: null, peerId: null, mic: null, screen: null, muted: false, deaf: false,
   calls: new Map(), screens: new Map(), checks: {}, speaking: {}, audios: new Map() };
 const $ = sel => document.querySelector(sel);
 const KAKA = { id: 'kaka', bot: true, approved: true, role: 'bot', username: 'kaka', display_name: 'Kaká',
@@ -524,7 +524,7 @@ const isAdmin = () => st.me && st.me.role === 'admin';
 const members = () => [...st.profiles.values()].filter(p => p.approved);
 const pending = () => [...st.profiles.values()].filter(p => !p.approved);
 const otherOf = t => t.user_a === st.uid ? t.user_b : t.user_a;
-const vkey = v => v ? v.kind[0] + ':' + v.id : '';
+const vkey = v => v ? (v.kind === 'room' ? 'c' : v.kind[0]) + ':' + v.id : '';
 
 /* ---------------- casca do app ---------------- */
 function renderShell() {
@@ -590,7 +590,7 @@ function renderSide() {
     kids.push(el('button', { class: 'chan' + (vkey(st.view) === k ? ' active' : '') + (st.unread.has(k) && !mc ? ' unread' : ''), onclick: () => setView({ kind: 'channel', id: c.id }) }, icon('i-hash'), el('span', { class: 'n', text: c.name }), mc ? el('span', { class: 'mention-count', text: mc }) : null)); }
   kids.push(el('div', { class: 'cat' }, el('span', { text: 'Salas de voz' }), addBtn('voice')));
   for (const c of voice) {
-    kids.push(el('button', { class: 'chan' + (vkey(st.view) === 'r:' + c.id ? ' active' : ''), onclick: () => openRoom(c.id) }, icon('i-speaker'), el('span', { class: 'n', text: c.name })));
+    kids.push(el('button', { class: 'chan' + (st.view && st.view.kind === 'room' && st.view.id === c.id ? ' active' : '') + (st.unread.has('c:' + c.id) ? ' unread' : ''), onclick: () => openRoom(c.id) }, icon('i-speaker'), el('span', { class: 'n', text: c.name })));
     const inRoom = Object.entries(st.presence).filter(([, p]) => p.room === c.id);
     if (inRoom.length) kids.push(el('div', { class: 'vu-list' }, inRoom.map(([uid, p]) => el(V.room === c.id && uid !== st.uid ? 'button' : 'div', { class: 'vu', onclick: V.room === c.id && uid !== st.uid ? () => volumeSheet(uid, 'user') : null, title: V.room === c.id && uid !== st.uid ? 'Volume de ' + nameOf(uid) : null },
       avatarEl(st.profiles.get(uid), 22, { speak: true }), el('span', { class: 'n', text: nameOf(uid) }),
@@ -605,11 +605,12 @@ function renderVoicePanel() {
   if (!V.room) return box.replaceChildren();
   const c = st.channels.find(x => x.id === V.room);
   box.replaceChildren(el('div', { class: 'voice-panel' },
-    el('div', { class: 'row' }, el('div', { class: 't', onclick: () => openRoom(V.room) }, el('b', { text: 'Voz conectada' }), el('small', { text: c ? ((st.servers.find(x => x.id === c.server_id) || {}).name || '') + ' / ' + c.name : '' })),
+    el('div', { class: 'row' }, el('div', { class: 't', onclick: () => openRoom(V.room) }, el('b', { text: 'Voz conectada' }), el('small', { text: c ? ((st.servers.find(x => x.id === c.server_id) || {}).name || '') + ' / ' + c.name : '' }), V.screen ? el('small', { class: 'watch-mini', text: '👀 ' + viewersOf(st.uid).length + ' assistindo sua tela' }) : null),
       el('button', { class: 'icon-btn on', title: 'Sair da sala', 'aria-label': 'Sair da sala', onclick: () => leaveRoom() }, icon('i-hang'))),
     el('div', { class: 'row' },
       el('button', { class: 'icon-btn' + (V.muted ? ' on' : ''), title: 'Microfone', 'aria-label': 'Microfone', onclick: toggleMute }, icon(V.muted ? 'i-mic-off' : 'i-mic')),
       el('button', { class: 'icon-btn' + (V.deaf ? ' on' : ''), title: 'Som', 'aria-label': 'Som', onclick: toggleDeaf }, icon(V.deaf ? 'i-head-off' : 'i-head')),
+      el('button', { class: 'icon-btn' + (V.cam ? ' on' : ''), title: 'Câmera', 'aria-label': 'Câmera', onclick: toggleCam }, icon(V.cam ? 'i-cam-off' : 'i-cam')),
       el('button', { class: 'icon-btn' + (V.screen ? ' on' : ''), title: 'Compartilhar tela', 'aria-label': 'Compartilhar tela', onclick: toggleScreen }, icon('i-screen')),
       V.screen ? el('button', { class: 'icon-btn', title: 'Trocar tela', 'aria-label': 'Trocar tela', onclick: switchScreen }, icon('i-swap')) : null,
       el('button', { class: 'icon-btn', title: 'Configurar voz', 'aria-label': 'Configurar voz', onclick: openVoiceSettings }, icon('i-gear')))));
@@ -650,7 +651,7 @@ function setView(v) {
   $('#app').classList.remove('show-nav');
   st.mode = (v.kind === 'dm' || v.kind === 'kaka') ? 'dms' : 'server';
   if (st.mode === 'server') { const ch = st.channels.find(c => c.id === v.id); if (ch) { st.server = ch.server_id; st.lastView[ch.server_id] = v; } }
-  renderAll(); renderMain(); updateTitle(); renderMini();
+  renderAll(); renderMain(); updateTitle(); renderMini(); trackWatch();
 }
 function topBar(...mid) {
   return el('header', { class: 'top' },
@@ -684,7 +685,7 @@ function firstChannel(sid) { sid = sid || st.server; const list = serverChannels
 
 /* ---------------- mensagens ---------------- */
 async function fetchPage(v, before) {
-  const table = v.kind === 'channel' ? 'messages' : 'dm_messages', col = v.kind === 'channel' ? 'channel_id' : 'thread_id';
+  const table = v.kind === 'dm' ? 'dm_messages' : 'messages', col = v.kind === 'dm' ? 'thread_id' : 'channel_id';
   let q = sb.from(table).select('*').eq(col, v.id).order('created_at', { ascending: false }).limit(50);
   if (before) q = q.lt('created_at', before);
   const { data, error } = await q; if (error) { toast('Erro ao carregar mensagens.'); return []; }
@@ -929,7 +930,7 @@ function composer(v, placeholder) {
   return wrap;
 }
 async function sendMessage(v, text, file, gif, replyTo) {
-  if (v.kind === 'channel') {
+  if (v.kind !== 'dm') {
     let path = null;
     if (file) { path = `${st.uid}/${uuid()}.${extOf(file)}`; const { error } = await sb.storage.from('media').upload(path, file, { contentType: file.type }); if (error) throw error; }
     const { data, error } = await sb.from('messages').insert({ channel_id: v.id, author_id: st.uid, content: text, attachment_path: path, gif_url: gif, reply_to: replyTo || null }).select().single();
@@ -963,7 +964,7 @@ function addIncoming(m) {
   const v = m.thread_id ? { kind: 'dm', id: m.thread_id } : { kind: 'channel', id: m.channel_id }, k = vkey(v);
   const box = st.msgs.get(k);
   if (box) { if (box.list.some(x => x.id === m.id)) return; box.list.push(m); }
-  if (k === vkey(st.view)) { if (box) appendMessage(m); }
+  if (k === vkey(st.view)) { if (box) appendMessage(m); if (st.view.kind === 'room' && !V.chatOpen && authorOf(m) !== st.uid) { V.chatUnread++; updateChatBadge(); chime([880]); } }
   else if (authorOf(m) !== st.uid) {
     st.unread.add(k);
     const sv = m.channel_id ? serverOf(m.channel_id) : null;
@@ -1302,7 +1303,7 @@ function accountPanel() {
 
 /* ---------------- voz e áudio: configurações ---------------- */
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const VOICE_DEFAULT = { bgSafe: false, autoPip: true, input: '', output: '', mode: 'voice', ai: true, aiIn: true, noise: true, echo: true, agc: true, gateAuto: true, gate: -55, inVol: 1, outVol: 1 };
+const VOICE_DEFAULT = { ptt: false, pttKey: 'KeyV', pttLabel: 'V', pttSound: true, bgSafe: false, autoPip: true, input: '', output: '', mode: 'voice', ai: true, aiIn: true, noise: true, echo: true, agc: true, gateAuto: true, gate: -55, inVol: 1, outVol: 1 };
 function voiceCfg() { try { return Object.assign({}, VOICE_DEFAULT, JSON.parse(localStorage.getItem('xodos-voice') || '{}'), { bgSafe: false }); } catch { return { ...VOICE_DEFAULT }; } }
 function saveVoiceCfg(c) { try { localStorage.setItem('xodos-voice', JSON.stringify(c)); } catch {} }
 const canPickOutput = () => 'setSinkId' in HTMLMediaElement.prototype;
@@ -1550,6 +1551,15 @@ function voicePanel() {
       el('h3', { class: 'section-title', text: 'Sensibilidade do microfone' }),
       toggle('gateAuto', 'Automática', 'O microfone só manda som quando você fala.'),
       c.gateAuto ? null : range(-90, -10, 1, c.gate, v => v + ' dB', v => { c.gate = v; saveVoiceCfg(c); V.cfg = c; meterThr.style.left = ((v + 90) / 90 * 100) + '%'; }),
+      el('h3', { class: 'section-title', text: 'Modo do microfone' }),
+      el('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Modo do microfone' },
+        el('button', { type: 'button', class: 'theme-opt' + (!c.ptt ? ' active' : ''), role: 'radio', 'aria-checked': String(!c.ptt), onclick: () => { c.ptt = false; saveVoiceCfg(c); V.cfg = c; applyMic(); draw(); if (st.view && st.view.kind === 'room') renderRoom(); } }, el('b', { text: '🗣️ Detecção de voz' }), el('small', { text: 'O microfone manda som quando você fala.' })),
+        el('button', { type: 'button', class: 'theme-opt' + (c.ptt ? ' active' : ''), role: 'radio', 'aria-checked': String(!!c.ptt), onclick: () => { c.ptt = true; saveVoiceCfg(c); V.cfg = c; applyMic(); draw(); if (st.view && st.view.kind === 'room') renderRoom(); } }, el('b', { text: '🎙️ Apertar para falar' }), el('small', { text: 'O microfone só liga enquanto você segura uma tecla ou o botão.' }))),
+      c.ptt ? el('div', { class: 'ptt-key-row' }, el('span', { text: 'Tecla:' }), el('kbd', { text: c.pttLabel || 'V' }),
+        el('button', { type: 'button', class: 'btn small', text: 'Trocar tecla', onclick: e => { const b = e.currentTarget; b.textContent = 'Aperte a tecla…'; window.__pttCapture = true;
+          const h = ev => { ev.preventDefault(); window.__pttCapture = false; document.removeEventListener('keydown', h, true); if (ev.code !== 'Escape') { c.pttKey = ev.code; c.pttLabel = ev.key === ' ' ? 'Espaço' : (ev.key.length === 1 ? ev.key.toUpperCase() : ev.key); saveVoiceCfg(c); V.cfg = c; } draw(); };
+          document.addEventListener('keydown', h, true); } })) : null,
+      c.ptt ? el('p', { class: 'vnote', text: 'No celular, segure o botão "Segure para falar" na sala. No computador, a tecla só funciona com a janela do Xodó\'S selecionada: o navegador não deixa sites ouvirem o teclado enquanto você está em outro programa, como um jogo. Para jogar e falar ao mesmo tempo, use a detecção de voz.' }) : null,
       el('h3', { class: 'section-title', text: 'Transmissão' }),
       toggle('autoPip', 'Janelinha ao sair do app', 'Quando você sai do Xodó\'S assistindo uma tela, ela continua numa janelinha flutuante (se o celular permitir).'),
       el('h3', { class: 'section-title', text: 'Volume' }),
@@ -1947,7 +1957,7 @@ function mentionPicker(ta, wrap, v) {
     const pos = before.length + ins.length; ta.setSelectionRange(pos, pos); ta.focus(); close();
   };
   const update = () => {
-    if (v.kind !== 'channel') return close();
+    if (v.kind === 'dm') return close();
     const caret = ta.selectionStart, upto = ta.value.slice(0, caret);
     const m = upto.match(/(^|\s)@([\p{L}0-9_.\-]{0,30})$/u);
     if (!m) return close();
@@ -1993,7 +2003,8 @@ function screenVideo(uid, stream) {
     v = el('video', { autoplay: true, playsinline: '', autopictureinpicture: '' });
     v.dataset.uid = uid; keepLive(v);
     try { v.autoPictureInPicture = true; } catch {}
-    v.addEventListener('leavepictureinpicture', () => { if (st.view && st.view.kind === 'room') renderRoom(); else renderMini(); });
+    v.addEventListener('leavepictureinpicture', () => { if (st.view && st.view.kind === 'room') renderRoom(); else renderMini(); trackWatch(); });
+    v.addEventListener('enterpictureinpicture', () => setTimeout(trackWatch, 100));
     V.screenVideos.set(uid, v);
   }
   if (v.srcObject !== stream) v.srcObject = stream;
@@ -2028,7 +2039,7 @@ function renderMini() {
   let box = $('#mini');
   const watching = V.room && V.screens.size && !(st.view && st.view.kind === 'room') && !V.miniClosed;
   const uid = watching ? [...V.screens.keys()][0] : null, v = uid && V.screenVideos.get(uid);
-  if (!v || document.pictureInPictureElement === v) { if (box) box.remove(); return; }
+  if (!v || document.pictureInPictureElement === v) { if (box) box.remove(); setTimeout(trackWatch, 50); return; }
   if (!box) {
     box = el('div', { id: 'mini', class: 'mini-player', role: 'region', 'aria-label': 'Mini-tela da transmissão' });
     document.body.append(box);
@@ -2040,6 +2051,7 @@ function renderMini() {
       el('button', { class: 'icon-btn', 'aria-label': 'Voltar para a sala', title: 'Voltar para a sala', onclick: () => openRoom(V.room) }, icon('i-full')),
       el('button', { class: 'icon-btn', 'aria-label': 'Fechar mini-tela', title: 'Fechar', onclick: () => { V.miniClosed = true; renderMini(); } }, icon('i-x'))));
   v.play().catch(() => {});
+  setTimeout(trackWatch, 50);
 }
 
 /* ---------------- tempo real ---------------- */
@@ -2083,14 +2095,23 @@ function joinLobby() {
         const gone = [...before].filter(u => !now.has(u));
         if (gone.length) setTimeout(() => { if (V.room && gone.some(u => !(st.presence[u] && st.presence[u].room === V.room))) chime([784, 523]); }, 10500); // só avisa se saiu de verdade
       }
-      renderSide(); renderMembers(); renderMeBar();
+      renderSide(); renderMembers(); renderMeBar(); renderVoicePanel();
       if (st.view && st.view.kind === 'room') renderRoom();
       syncCalls();
     })
     .on('broadcast', { event: 'fp' }, ({ payload }) => onFp(payload))
     .subscribe(status => { if (status === 'SUBSCRIBED') track(); });
 }
-function track() { if (st.lobby) st.lobby.track({ room: V.room, peer: V.room ? V.peerId : null, muted: V.muted, deaf: V.deaf, sharing: !!V.screen }); }
+function watchingList() {
+  if (!V.room || !V.screens.size) return [];
+  if (st.view && st.view.kind === 'room' && st.view.id === V.room) return [...V.screens.keys()];
+  const pip = document.pictureInPictureElement; if (pip && pip.dataset && pip.dataset.uid) return [pip.dataset.uid];
+  const mini = document.querySelector('#mini video[data-uid]'); if (mini) return [mini.dataset.uid];
+  return [];
+}
+function track() { if (!st.lobby) return; const watch = watchingList(); V.lastWatch = watch.join(','); st.lobby.track({ room: V.room, peer: V.room ? V.peerId : null, muted: V.muted, deaf: V.deaf, sharing: !!V.screen, cam: !!V.cam, watch }); }
+function trackWatch() { if (V.room && watchingList().join(',') !== V.lastWatch) track(); }
+const viewersOf = uid => Object.entries(st.presence).filter(([u, p]) => u !== uid && p.room === V.room && (p.watch || []).includes(uid)).map(([u]) => u);
 
 /* ---------------- salas de voz e tela ---------------- */
 function openRoom(id) { setView({ kind: 'room', id }); }
@@ -2109,6 +2130,7 @@ function renderRoom() {
       ? el('span', { class: 'sound-chip off', title: 'Quem transmite não mandou o som. No computador: compartilhar a "Tela inteira" e marcar "Compartilhar áudio do sistema".', text: '🔇 sem som' })
       : el('span', { class: 'sound-chip', text: '🔊 com som' }));
     else if (V.screen) box.append(el('span', { class: 'sound-chip' + (V.screen.getAudioTracks().length ? '' : ' off'), text: V.screen.getAudioTracks().length ? '🔊 mandando som' : '🔇 sem som' }));
+    if (uid) { const vw = viewersOf(uid); if (vw.length) box.append(el('span', { class: 'watch-chip', title: 'Assistindo: ' + vw.map(nameOf).join(', '), text: '👀 ' + vw.length })); }
     if (uid && canPip(v)) box.append(el('button', { class: 'icon-btn pip-btn', 'aria-label': 'Janelinha flutuante', title: 'Janelinha flutuante (continua ao sair do app)', onclick: () => openPip(v) }, icon('i-pip')));
     if (uid) { const u = volOf('stream', uid);
       box.append(el('button', { class: 'screen-vol', 'aria-label': 'Volume da transmissão', title: 'Volume da transmissão', onclick: () => volumeSheet(uid, 'stream') },
@@ -2116,29 +2138,46 @@ function renderRoom() {
     box.append(el('button', { class: 'icon-btn full', 'aria-label': 'Tela cheia', onclick: () => { if (box.requestFullscreen && document.fullscreenEnabled) box.requestFullscreen().catch(() => v.webkitEnterFullscreen && v.webkitEnterFullscreen()); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); } }, icon('i-full')));
     screens.append(box);
   };
-  if (here && V.screen) addScreen(V.screen, 'Sua tela', true);
+  if (here && V.screen) { addScreen(V.screen, 'Sua tela', true); const vw = viewersOf(st.uid); screens.lastChild.append(el('span', { class: 'watch-chip', title: vw.length ? 'Assistindo: ' + vw.map(nameOf).join(', ') : 'Ninguém assistindo ainda', text: '👀 ' + vw.length + (vw.length === 1 ? ' assistindo' : ' assistindo') })); }
   if (here) for (const [uid, s] of V.screens) addScreen(s, 'Tela de ' + nameOf(uid), V.deaf, uid);
   const tiles = el('div', { class: 'tiles' }, people.map(([uid, p]) => {
     const other = here && uid !== st.uid;
-    return el(other ? 'button' : 'div', { class: 'tile' + (other ? ' clickable' : ''), 'data-speak-tile': uid, title: other ? 'Mudar o volume de ' + nameOf(uid) : null, onclick: other ? () => volumeSheet(uid, 'user') : null },
-      avatarEl(st.profiles.get(uid), 64, { speak: true }), el('b', {}, nameNode(st.profiles.get(uid), nameOf(uid))),
-      el('div', { class: 'flags' }, p.sharing ? el('span', { class: 'live', text: 'AO VIVO' }) : null, p.deaf ? icon('i-head-off') : p.muted ? icon('i-mic-off') : null, other ? volBadge('user', uid) : null),
+    const camStream = here ? (uid === st.uid ? V.cam : V.cams.get(uid)) : null;
+    const camEl = camStream ? camVideo(uid, camStream) : null; if (camEl) camEl.classList.toggle('mirror', uid === st.uid && V.camFacing === 'user');
+    return el(other ? 'button' : 'div', { class: 'tile' + (other ? ' clickable' : '') + (camEl ? ' has-cam' : ''), 'data-speak-tile': uid, title: other ? 'Mudar o volume de ' + nameOf(uid) : null, onclick: other ? () => volumeSheet(uid, 'user') : null },
+      camEl ? el('div', { class: 'cam-box' }, camEl) : avatarEl(st.profiles.get(uid), 64, { speak: true }), el('b', {}, nameNode(st.profiles.get(uid), nameOf(uid))),
+      el('div', { class: 'flags' }, p.sharing ? el('span', { class: 'live', text: 'AO VIVO' }) : null, p.cam ? el('span', { class: 'cam-flag', title: 'Câmera ligada', text: '📷' }) : null, p.deaf ? icon('i-head-off') : p.muted ? icon('i-mic-off') : null, other ? volBadge('user', uid) : null),
       other ? el('small', { class: 'tile-hint', text: 'Toque para o volume' }) : null);
   }));
   const bar = here
     ? el('div', { class: 'room-bar' },
+        (V.cfg || voiceCfg()).ptt ? el('button', { class: 'btn ptt-btn' + (V.pttDown ? ' on' : ''), 'aria-label': 'Segure para falar', onpointerdown: e => { e.preventDefault(); setPtt(true); }, onpointerup: () => setPtt(false), onpointerleave: () => setPtt(false), onpointercancel: () => setPtt(false), oncontextmenu: e => e.preventDefault() }, icon('i-mic'), lbl(V.pttDown ? 'Falando…' : 'Segure para falar')) : null,
         el('button', { class: 'btn' + (V.muted ? ' on' : ''), onclick: toggleMute }, icon(V.muted ? 'i-mic-off' : 'i-mic'), lbl(V.muted ? 'Microfone mudo' : 'Microfone')),
         el('button', { class: 'btn' + (V.deaf ? ' on' : ''), onclick: toggleDeaf }, icon(V.deaf ? 'i-head-off' : 'i-head'), lbl(V.deaf ? 'Som desligado' : 'Som')),
+        el('button', { class: 'btn' + (V.cam ? ' on' : ''), 'aria-label': V.cam ? 'Desligar câmera' : 'Ligar câmera', onclick: toggleCam }, icon(V.cam ? 'i-cam-off' : 'i-cam'), lbl(V.cam ? 'Desligar câmera' : 'Câmera')),
+        V.cam && /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ? el('button', { class: 'btn', 'aria-label': 'Trocar câmera', onclick: flipCam }, icon('i-swap'), lbl('Virar câmera')) : null,
         el('button', { class: 'btn' + (V.screen ? ' on' : ''), onclick: toggleScreen }, icon('i-screen'), lbl(V.screen ? 'Parar tela' : 'Compartilhar tela')),
         V.screen ? el('button', { class: 'btn', 'aria-label': 'Trocar tela', onclick: switchScreen }, icon('i-swap'), lbl('Trocar tela')) : null,
+        el('button', { class: 'btn chat-toggle' + (V.chatOpen ? ' on' : ''), 'aria-label': 'Chat da sala', onclick: () => toggleRoomChat() }, icon('i-chat'), lbl('Chat'), el('span', { class: 'cbadge', hidden: !V.chatUnread, text: V.chatUnread })),
         el('button', { class: 'btn', 'aria-label': 'Configurar voz', onclick: openVoiceSettings }, icon('i-gear'), lbl('Áudio')),
         el('button', { class: 'btn danger', 'aria-label': 'Sair da sala', onclick: () => leaveRoom() }, icon('i-hang'), lbl('Sair')))
-    : el('div', { class: 'room-bar' }, el('button', { class: 'btn primary', onclick: () => joinRoom(c.id) }, icon('i-speaker'), lbl('Entrar na sala')));
-  main.replaceChildren(topBar(el('h1', {}, icon('i-speaker'), c.name), el('div', { class: 'topic', text: here ? 'Use fone de ouvido para não fazer eco.' : people.length ? people.length + ' na sala' : 'A sala está vazia' })),
+    : el('div', { class: 'room-bar' }, el('button', { class: 'btn primary', onclick: () => joinRoom(c.id) }, icon('i-speaker'), lbl('Entrar na sala')),
+        el('button', { class: 'btn chat-toggle' + (V.chatOpen ? ' on' : ''), 'aria-label': 'Chat da sala', onclick: () => toggleRoomChat() }, icon('i-chat'), lbl('Chat'), el('span', { class: 'cbadge', hidden: !V.chatUnread, text: V.chatUnread })));
+  const topic = here ? 'Use fone de ouvido para não fazer eco.' : people.length ? people.length + ' na sala' : 'A sala está vazia';
+  const stage = el('div', { class: 'room-stage' },
     el('div', { class: 'room' }, screens.childElementCount ? screens : null,
       people.length ? tiles : el('div', { class: 'empty' }, el('b', { text: 'Sala vazia' }), 'Entre e chame o pessoal.'),
       here ? el('p', { class: 'muted', style: 'text-align:center;font-size:13px;margin:0', text: 'Som do jogo: no computador, compartilhe a "Tela inteira" e marque "Compartilhar áudio do sistema" (Chrome ou Edge no Windows).' }) : null),
     bar);
+  const lay = main.querySelector('.room-layout');
+  if (lay && lay.dataset.room === c.id) { // só atualiza o palco: o chat (e o que você está digitando) fica intacto
+    lay.querySelector('.room-stage').replaceWith(stage);
+    const tp = main.querySelector('.top .topic'); if (tp) tp.textContent = topic;
+    return;
+  }
+  if (!lay || lay.dataset.room !== c.id) { V.chatUnread = 0; }
+  main.replaceChildren(topBar(el('h1', {}, icon('i-speaker'), c.name), el('div', { class: 'topic', text: topic })),
+    el('div', { class: 'room-layout' + (V.chatOpen ? ' chat-open' : ''), 'data-room': c.id }, stage, roomChatPanel(c)));
 }
 async function joinRoom(id) {
   if (V.room === id) return openRoom(id);
@@ -2164,6 +2203,8 @@ function leaveRoom(quiet) {
   for (const key of [...V.calls.keys()]) closeVCall(key);
   for (const uid of [...V.screenAudio.keys()]) cleanupScreenAudio(uid);
   for (const uid of [...V.screenVideos.keys()]) dropScreenVideo(uid);
+  if (V.cam) { V.cam.getTracks().forEach(t => t.stop()); V.cam = null; }
+  for (const uid of [...V.camVideos.keys()]) dropCamVideo(uid); V.cams.clear(); V.chatOpen = false; V.chatUnread = 0;
   if (V.mic) V.mic.getTracks().forEach(t => t.stop());
   if (V.chain) { V.chain.raw.getTracks().forEach(t => t.stop()); if (V.chain.ns) V.chain.ns.destroy(); }
   if (V.screen) V.screen.getTracks().forEach(t => t.stop());
@@ -2178,7 +2219,7 @@ function syncCalls() {
   const now = Date.now(); V.missing = V.missing || new Map();
   for (const [key, call] of [...V.calls]) {
     const uid = key.split(':')[0], p = ids.get(uid);
-    if (p && (p.peer !== call.peer || (key.endsWith('screen-in') && !p.sharing))) { V.missing.delete(key); closeVCall(key); continue; } // trocou de conexão ou parou de transmitir de verdade
+    if (p && (p.peer !== call.peer || (key.endsWith('screen-in') && !p.sharing) || (key.endsWith('cam-in') && !p.cam))) { V.missing.delete(key); closeVCall(key); continue; } // trocou de conexão ou parou de transmitir de verdade
     if (!p) { // sumiu da lista: pode ser só a página dela "cochilando" em segundo plano
       const since = V.missing.get(key);
       if (!since) { V.missing.set(key, now); setTimeout(syncCalls, 10500); }
@@ -2190,6 +2231,7 @@ function syncCalls() {
   for (const [uid, p] of others) {
     if (V.peerId < p.peer && !V.calls.has(uid + ':voice')) startCall(uid, p.peer, 'voice', V.mic);
     if (V.screen && !V.calls.has(uid + ':screen-out')) startCall(uid, p.peer, 'screen', V.screen);
+    if (V.cam && !V.calls.has(uid + ':cam-out')) startCall(uid, p.peer, 'cam', V.cam);
   }
 }
 let reconnTimer = null, reconnTries = 0;
@@ -2220,30 +2262,30 @@ function watchPc(call) {
 setInterval(() => { if (V.room && V.peer && V.peer.open) syncCalls(); }, 6000); // confere a sala de tempos em tempos e refaz o que caiu
 function startCall(uid, peerId, kind, stream) {
   const out = stream.clone(); out.getTracks().forEach(t => t.enabled = false);
-  const call = V.peer.call(peerId, out, { metadata: { kind, uid: st.uid }, sdpTransform: kind === 'voice' ? opusSdp : screenSdp }); if (!call) return;
-  const key = uid + (kind === 'voice' ? ':voice' : ':screen-out');
+  const call = V.peer.call(peerId, out, { metadata: { kind, uid: st.uid }, sdpTransform: kind === 'voice' ? opusSdp : kind === 'cam' ? preferH264 : screenSdp }); if (!call) return;
+  const key = uid + (kind === 'voice' ? ':voice' : kind === 'cam' ? ':cam-out' : ':screen-out');
   Object.assign(call, { _out: out, _uid: uid, _kind: kind, _key: key });
   V.calls.set(key, call);
   if (kind === 'voice') call.on('stream', s => { call._remote = s; showCall(call); });
   call.on('close', () => callClosed(call)); call.on('error', () => callClosed(call));
   watchPc(call);
-  guard(call, uid, () => { call._ok = true; enableOut(call); showCall(call); if (kind === 'screen') tuneScreenSender(call); });
+  guard(call, uid, () => { call._ok = true; enableOut(call); showCall(call); if (kind === 'screen') tuneScreenSender(call); if (kind === 'cam') tuneCamSender(call); });
 }
 function onIncomingCall(call) {
   const meta = call.metadata || {}, uid = meta.uid, p = st.presence[uid];
-  if (!V.room || !p || uid === st.uid || p.room !== V.room || p.peer !== call.peer || !['voice', 'screen'].includes(meta.kind)) { try { call.close(); } catch {} return; }
-  const key = uid + (meta.kind === 'voice' ? ':voice' : ':screen-in');
+  if (!V.room || !p || uid === st.uid || p.room !== V.room || p.peer !== call.peer || !['voice', 'screen', 'cam'].includes(meta.kind)) { try { call.close(); } catch {} return; }
+  const key = uid + (meta.kind === 'voice' ? ':voice' : meta.kind === 'cam' ? ':cam-in' : ':screen-in');
   if (V.calls.has(key)) closeVCall(key);
   Object.assign(call, { _uid: uid, _kind: meta.kind, _key: key });
   if (meta.kind === 'voice') { const out = V.mic.clone(); out.getTracks().forEach(t => t.enabled = false); call._out = out; call.answer(out, { sdpTransform: opusSdp }); }
-  else call.answer(undefined, { sdpTransform: screenSdp });
+  else call.answer(undefined, { sdpTransform: meta.kind === 'cam' ? preferH264 : screenSdp });
   setTimeout(() => watchPc(call), 0);
   V.calls.set(key, call);
   call.on('stream', s => { call._remote = s; showCall(call); });
   call.on('close', () => callClosed(call)); call.on('error', () => callClosed(call));
   guard(call, uid, () => { call._ok = true; enableOut(call); showCall(call); });
 }
-function enableOut(call) { if (call._out) call._out.getTracks().forEach(t => t.enabled = call._kind === 'voice' ? !V.muted : true); }
+function enableOut(call) { if (call._out) call._out.getTracks().forEach(t => t.enabled = call._kind === 'voice' ? !micMuted() : true); }
 function showCall(call) {
   if (!call._ok || !call._remote) return;
   if (call._kind === 'voice') {
@@ -2251,6 +2293,7 @@ function showCall(call) {
     a.srcObject = call._remote; a.muted = V.deaf; applyOutput(); a.play().catch(() => toast('Toque em qualquer lugar para ouvir a sala.'));
     watch(call._remote, call._uid);
     filterIncoming(call);
+  } else if (call._key.endsWith('cam-in')) { V.cams.set(call._uid, call._remote); camVideo(call._uid, call._remote); if (st.view && st.view.kind === 'room') renderRoom();
   } else if (call._key.endsWith('screen-in')) { V.screens.set(call._uid, call._remote); setupScreenAudio(call); screenVideo(call._uid, call._remote); V.miniClosed = false; if (st.view && st.view.kind === 'room') renderRoom(); else renderMini(); }
 }
 async function filterIncoming(call) {
@@ -2278,9 +2321,80 @@ function callClosed(call) {
   if (call._out) call._out.getTracks().forEach(t => t.stop());
   if (call._proc) { if (call._proc.ns) call._proc.ns.destroy(); try { call._proc.src.disconnect(); } catch {} call._proc.keep.srcObject = null; call._proc = null; }
   if (call._kind === 'voice') { const a = V.audios.get(call._uid); if (a) { a.srcObject = null; a.remove(); V.audios.delete(call._uid); } delete meters[call._uid]; }
-  if (call._key.endsWith('screen-in')) { V.screens.delete(call._uid); cleanupScreenAudio(call._uid); dropScreenVideo(call._uid); if (st.view && st.view.kind === 'room') renderRoom(); renderMini(); }
+  if (call._key.endsWith('screen-in')) { V.screens.delete(call._uid); cleanupScreenAudio(call._uid); dropScreenVideo(call._uid); if (st.view && st.view.kind === 'room') renderRoom(); renderMini(); trackWatch(); }
+  if (call._key.endsWith('cam-in')) { V.cams.delete(call._uid); dropCamVideo(call._uid); if (st.view && st.view.kind === 'room') renderRoom(); }
 }
 function closeVCall(key) { const c = V.calls.get(key); if (!c) return; try { c.close(); } catch {} callClosed(c); }
+
+
+/* ---------------- câmera na call ---------------- */
+function camVideo(uid, stream) {
+  let v = V.camVideos.get(uid);
+  if (!v) { v = keepLive(el('video', { autoplay: true, playsinline: '', class: 'cam-video' })); v.muted = true; V.camVideos.set(uid, v); }
+  if (v.srcObject !== stream) v.srcObject = stream;
+  v.play().catch(() => {}); return v;
+}
+function dropCamVideo(uid) { const v = V.camVideos.get(uid); if (!v) return; v.srcObject = null; v.remove(); V.camVideos.delete(uid); }
+async function getCam(facing) {
+  return navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } });
+}
+async function toggleCam() {
+  if (!V.room) return;
+  if (V.cam) return stopCam();
+  try { V.cam = await getCam(V.camFacing); } catch (e) { return toast(e && e.name === 'NotAllowedError' ? 'O navegador bloqueou a câmera. Toque no cadeado (ou "aA") → Permissões → Câmera → Permitir.' : 'Não consegui usar a câmera. Ela pode estar sendo usada por outro app.'); }
+  const vt = V.cam.getVideoTracks()[0]; try { vt.contentHint = 'motion'; } catch {}
+  vt.addEventListener('ended', stopCam);
+  camVideo(st.uid, V.cam);
+  track(); syncCalls(); renderVoicePanel(); if (st.view && st.view.kind === 'room') renderRoom();
+}
+function stopCam() {
+  if (!V.cam) return;
+  V.cam.getTracks().forEach(t => t.stop()); V.cam = null; dropCamVideo(st.uid);
+  for (const key of [...V.calls.keys()]) if (key.endsWith('cam-out')) closeVCall(key);
+  track(); renderVoicePanel(); if (st.view && st.view.kind === 'room') renderRoom();
+}
+async function flipCam() {
+  if (!V.cam) return;
+  const facing = V.camFacing === 'user' ? 'environment' : 'user';
+  let next; try { next = await getCam(facing); } catch { return toast('Não deu para trocar de câmera.'); }
+  V.camFacing = facing;
+  const old = V.cam; old.getVideoTracks().forEach(t => t.removeEventListener('ended', stopCam));
+  V.cam = next; next.getVideoTracks()[0].addEventListener('ended', stopCam);
+  for (const [key, call] of V.calls) {
+    if (!key.endsWith('cam-out') || !call.peerConnection) continue;
+    const out = next.clone(); const sender = call.peerConnection.getSenders().find(x => x.track && x.track.kind === 'video');
+    if (sender) { await sender.replaceTrack(out.getVideoTracks()[0]).catch(() => {}); if (call._out) call._out.getTracks().forEach(t => t.stop()); call._out = out; }
+  }
+  old.getTracks().forEach(t => t.stop());
+  camVideo(st.uid, V.cam); if (st.view && st.view.kind === 'room') renderRoom();
+}
+async function tuneCamSender(call) {
+  const pc = call.peerConnection; if (!pc) return;
+  for (const sender of pc.getSenders()) {
+    if (!sender.track || sender.track.kind !== 'video') continue;
+    try { const p = sender.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}]; p.encodings[0].maxBitrate = 900000; p.encodings[0].maxFramerate = 24; p.degradationPreference = 'balanced'; await sender.setParameters(p); } catch {}
+  }
+}
+
+/* ---------------- chat dentro da sala de voz ---------------- */
+function updateChatBadge() {
+  document.querySelectorAll('.chat-toggle .cbadge').forEach(b => { b.textContent = V.chatUnread > 9 ? '9+' : V.chatUnread; b.hidden = !V.chatUnread; });
+}
+function toggleRoomChat(force) {
+  V.chatOpen = typeof force === 'boolean' ? force : !V.chatOpen;
+  const lay = $('.room-layout'); if (lay) lay.classList.toggle('chat-open', V.chatOpen);
+  if (V.chatOpen) { V.chatUnread = 0; updateChatBadge(); st.unread.delete(vkey(st.view)); updateTitle(); const f = $('#feed'); if (f) f.scrollTop = f.scrollHeight; const ta = $('.room-chat textarea'); if (ta && innerWidth > 760) ta.focus(); }
+  document.querySelectorAll('.chat-toggle').forEach(b => b.classList.toggle('on', V.chatOpen));
+}
+function roomChatPanel(c) {
+  const v = st.view;
+  const feed = el('div', { class: 'feed', id: 'feed' }, el('div', { class: 'empty', text: 'Carregando…' }));
+  const panel = el('aside', { class: 'room-chat', 'aria-label': 'Chat da sala' },
+    el('div', { class: 'room-chat-head' }, el('b', {}, icon('i-chat'), ' Chat da sala'), el('button', { class: 'icon-btn', 'aria-label': 'Fechar chat', onclick: () => toggleRoomChat(false) }, icon('i-x'))),
+    feed, composer(v, 'Conversar em ' + c.name));
+  ensureMessages(v).then(() => { if (st.view === v) renderFeed(true); });
+  return panel;
+}
 
 /* confere cada conexão de voz/tela pelo canal autenticado do Supabase */
 function fpOf(sdp) { const m = sdp && sdp.match(/a=fingerprint:\S+ ([0-9A-Fa-f:]+)/); return m ? m[1].toUpperCase() : null; }
@@ -2314,10 +2428,19 @@ function toggleDeaf() {
   if (!V.room) return;
   V.deaf = !V.deaf; V.muted = V.deaf; applyMic(); applyDeaf(); track(); renderVoicePanel(); if (st.view && st.view.kind === 'room') renderRoom();
 }
+const micMuted = () => V.muted || ((V.cfg || voiceCfg()).ptt && !V.pttDown);
 function applyMic() {
-  if (V.mic) V.mic.getAudioTracks().forEach(t => t.enabled = !V.muted);
-  for (const c of V.calls.values()) if (c._kind === 'voice' && c._ok && c._out) c._out.getAudioTracks().forEach(t => t.enabled = !V.muted);
+  const off = micMuted();
+  if (V.mic) V.mic.getAudioTracks().forEach(t => t.enabled = !off);
+  for (const c of V.calls.values()) if (c._kind === 'voice' && c._ok && c._out) c._out.getAudioTracks().forEach(t => t.enabled = !off);
+  document.querySelectorAll('.ptt-btn').forEach(b => b.classList.toggle('on', V.pttDown));
 }
+function setPtt(down) { if (V.pttDown === down) return; V.pttDown = down; applyMic(); if ((V.cfg || voiceCfg()).pttSound) chime(down ? [660] : [440]); }
+const typingTarget = e => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); };
+document.addEventListener('keydown', e => { const c = V.cfg || voiceCfg(); if (!V.room || !c.ptt || e.code !== c.pttKey || typingTarget(e) || window.__pttCapture) return; e.preventDefault(); if (!e.repeat) setPtt(true); });
+document.addEventListener('keyup', e => { const c = V.cfg || voiceCfg(); if (!V.room || !c.ptt || e.code !== c.pttKey || window.__pttCapture) return; setPtt(false); });
+window.addEventListener('blur', () => setPtt(false));
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPtt(false); });
 function applyDeaf() { for (const a of V.audios.values()) a.muted = V.deaf; for (const sa of V.screenAudio.values()) sa.el.muted = V.deaf; document.querySelectorAll('video[data-uid]').forEach(v => { v.muted = true; }); }
 /* transmissão no estilo "Go Live": escolhe o tipo e ajusta qualidade, fluidez e som */
 const SHARE_PRESETS = {
@@ -2445,7 +2568,7 @@ function tick(now) {
     let s = 0; for (const v of m.buf) { const x = (v - 128) / 128; s += x * x; }
     if (Math.sqrt(s / m.buf.length) > .035) m.last = now;
     let sp = now - m.last < 300;
-    if (k === st.uid && V.muted) sp = false;
+    if (k === st.uid && micMuted()) sp = false;
     const p = st.presence[k]; if (k !== st.uid && p && p.muted) sp = false;
     if (sp !== !!V.speaking[k]) {
       V.speaking[k] = sp;
