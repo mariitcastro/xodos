@@ -772,3 +772,15 @@ body { background: var(--bg-art); background-attachment: fixed; background-color
 .inv-bar { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; margin-top: 4px; max-width: 220px; }
 .inv-bar i { display: block; height: 100%; background: var(--grad); }
 .list-row .t small { display: block; }
+
+/* ===== ajustes da revisão visual ===== */
+.screen .tag, .mini-player .tag { color: #fff; }
+.mini-player { z-index: 34; }
+.msg .meta .pname { margin: 0; padding: 0; }
+@media (max-width: 760px) {
+  .mini-player { top: calc(64px + env(safe-area-inset-top, 0px)); bottom: auto; width: min(190px, 48vw); border-radius: 12px; }
+  .mini-acts .icon-btn { width: 28px; height: 28px; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px 2px; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { white-space: nowrap; flex: none; }
+}
