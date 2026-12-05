@@ -829,3 +829,16 @@ kbd { background: var(--panel); border: 1.5px solid var(--line); border-bottom-w
   .room-bar .btn.ptt-btn { border-radius: 27px; width: auto; padding: 0 18px; }
   .room-bar .btn.ptt-btn .lbl { display: inline; }
 }
+
+/* ===== otimização: fundo numa camada própria (desenhada uma vez) e sem desfoque de vidro ===== */
+body { background: var(--bg) !important; background-attachment: scroll !important; }
+body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--bg-art); background-color: var(--bg); pointer-events: none; transform: translateZ(0); will-change: transform; }
+.side, .members, .top, .room-bar, .modal, .sheet, .auth-card, .toast, .modal-head, .pc-body, .pcard2.themed .pc-body, .mini-player {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+:root { --glass: rgba(43, 21, 49, .96); }
+:root[data-theme="light"] { --glass: rgba(255, 246, 251, .97); --side: rgba(255, 236, 246, .94); }
+@media (prefers-color-scheme: light) { :root[data-theme="auto"] { --glass: rgba(255, 246, 251, .97); --side: rgba(255, 236, 246, .94); } }
+:root[data-theme="dark"] { --side: rgba(40, 18, 42, .95); }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --side: rgba(40, 18, 42, .95); } }
+.pcard2.themed .pc-body { background: color-mix(in srgb, var(--panel) 86%, transparent); }

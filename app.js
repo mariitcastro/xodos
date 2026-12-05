@@ -158,7 +158,7 @@ function avatarEl(p, size = 32, opts = {}) {
   const deco = p && !p.bot && size >= 22 ? styleOf(p).deco : '';
   if (deco) { d.classList.add('has-deco'); d.append(el('span', { class: 'deco deco-' + deco, 'aria-hidden': 'true', text: DECOS[deco].e })); }
   if (p && p.bot) label.replaceWith(el('img', { src: 'kaka.svg', alt: 'Kaká' }));
-  if (p && p.avatar_path) signedUrl('profiles', p.avatar_path).then(u => { if (u) label.replaceWith(el('img', { src: u, alt: '' })); });
+  if (p && p.avatar_path) signedUrl('profiles', p.avatar_path).then(u => { if (u) label.replaceWith(el('img', { src: u, alt: '', decoding: 'async' })); });
   return d;
 }
 
@@ -1302,6 +1302,7 @@ function accountPanel() {
 
 
 /* ---------------- voz e áudio: configurações ---------------- */
+const IS_PHONE = /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && innerWidth < 900);
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const VOICE_DEFAULT = { ptt: false, pttKey: 'KeyV', pttLabel: 'V', pttSound: true, bgSafe: false, autoPip: true, input: '', output: '', mode: 'voice', ai: true, aiIn: true, noise: true, echo: true, agc: true, gateAuto: true, gate: -55, inVol: 1, outVol: 1 };
 function voiceCfg() { try { return Object.assign({}, VOICE_DEFAULT, JSON.parse(localStorage.getItem('xodos-voice') || '{}'), { bgSafe: false }); } catch { return { ...VOICE_DEFAULT }; } }
@@ -2084,7 +2085,12 @@ function subscribeDb() {
 function joinLobby() {
   st.lobby = sb.channel('lobby', { config: { private: true, presence: { key: st.uid }, broadcast: { self: false } } });
   st.lobby
-    .on('presence', { event: 'sync' }, () => {
+    .on('presence', { event: 'sync' }, () => { if (presenceRaf) return; presenceRaf = requestAnimationFrame(() => { presenceRaf = 0; onPresenceSync(); }); })
+    .on('broadcast', { event: 'fp' }, ({ payload }) => onFp(payload))
+    .subscribe(status => { if (status === 'SUBSCRIBED') track(); });
+}
+let presenceRaf = 0;
+function onPresenceSync() {
       const before = V.room ? new Set(Object.entries(st.presence).filter(([u, p]) => p.room === V.room && u !== st.uid).map(([u]) => u)) : null;
       const s = st.lobby.presenceState(); st.presence = {};
       for (const [uid, metas] of Object.entries(s)) if (metas.length) st.presence[uid] = metas[metas.length - 1];
@@ -2098,9 +2104,6 @@ function joinLobby() {
       renderSide(); renderMembers(); renderMeBar(); renderVoicePanel();
       if (st.view && st.view.kind === 'room') renderRoom();
       syncCalls();
-    })
-    .on('broadcast', { event: 'fp' }, ({ payload }) => onFp(payload))
-    .subscribe(status => { if (status === 'SUBSCRIBED') track(); });
 }
 function watchingList() {
   if (!V.room || !V.screens.size) return [];
@@ -2303,7 +2306,8 @@ async function filterIncoming(call) {
   if (c.bgSafe) { a.srcObject = call._remote; a.play().catch(() => {}); applyOutput(); return; }
   const ctx = ac();
   if (!ctx || ctx.state !== 'running') { a.srcObject = call._remote; applyOutput(); return; }
-  const bin = c.aiIn ? await ensureNs(ctx) : null;
+  const busyPhone = IS_PHONE && [...V.calls.values()].filter(x => x._kind === 'voice' && x._proc && x._proc.ns && x !== call).length >= 3;
+  const bin = c.aiIn && !busyPhone ? await ensureNs(ctx) : null;
   if (V.calls.get(call._key) !== call) return;
   try {
     const keep = new Audio(); keep.muted = true; keep.srcObject = call._remote; keep.play().catch(() => {}); // o Chrome só libera o som remoto se ele estiver tocando num elemento
@@ -2560,9 +2564,10 @@ function stopScreen() {
 const meters = {};
 function watch(stream, key) {
   const a = ac(); if (!a) return;
-  try { const an = a.createAnalyser(); an.fftSize = 512; a.createMediaStreamSource(stream).connect(an); meters[key] = { an, buf: new Uint8Array(512), last: 0 }; } catch {}
+  try { const an = a.createAnalyser(); an.fftSize = 512; a.createMediaStreamSource(stream).connect(an); meters[key] = { an, buf: new Uint8Array(512), last: 0 }; ensureTick(); } catch {}
 }
-function tick(now) {
+function tick() {
+  const now = performance.now();
   for (const k in meters) {
     const m = meters[k]; m.an.getByteTimeDomainData(m.buf);
     let s = 0; for (const v of m.buf) { const x = (v - 128) / 128; s += x * x; }
@@ -2576,9 +2581,10 @@ function tick(now) {
       document.querySelectorAll(`[data-speak-tile="${k}"]`).forEach(e => e.classList.toggle('speaking', sp));
     }
   }
-  requestAnimationFrame(tick);
 }
-requestAnimationFrame(tick);
+let tickTimer = null;
+function ensureTick() { if (Object.keys(meters).length) { if (!tickTimer) tickTimer = setInterval(tick, 80); } else if (tickTimer) { clearInterval(tickTimer); tickTimer = null; } }
+setInterval(ensureTick, 1000);
 
 /* ---------------- início ---------------- */
 async function startApp() {
