@@ -2073,9 +2073,16 @@ function joinLobby() {
   st.lobby = sb.channel('lobby', { config: { private: true, presence: { key: st.uid }, broadcast: { self: false } } });
   st.lobby
     .on('presence', { event: 'sync' }, () => {
+      const before = V.room ? new Set(Object.entries(st.presence).filter(([u, p]) => p.room === V.room && u !== st.uid).map(([u]) => u)) : null;
       const s = st.lobby.presenceState(); st.presence = {};
       for (const [uid, metas] of Object.entries(s)) if (metas.length) st.presence[uid] = metas[metas.length - 1];
       st.online = new Set(Object.keys(s));
+      if (before && V.room) {
+        const now = new Set(Object.entries(st.presence).filter(([u, p]) => p.room === V.room && u !== st.uid).map(([u]) => u));
+        if ([...now].some(u => !before.has(u))) chime([523, 784]);
+        const gone = [...before].filter(u => !now.has(u));
+        if (gone.length) setTimeout(() => { if (V.room && gone.some(u => !(st.presence[u] && st.presence[u].room === V.room))) chime([784, 523]); }, 10500); // só avisa se saiu de verdade
+      }
       renderSide(); renderMembers(); renderMeBar();
       if (st.view && st.view.kind === 'room') renderRoom();
       syncCalls();
@@ -2144,7 +2151,8 @@ async function joinRoom(id) {
     V.peerId = 'xodos-' + hex;
     V.peer = new Peer(V.peerId);
     V.peer.on('call', onIncomingCall);
-    V.peer.on('error', e => { console.warn('peer', e.type); if (e.type === 'network' || e.type === 'server-error') toast('A conexão de voz caiu. Saia e entre de novo na sala.'); });
+    V.peer.on('error', e => { console.warn('peer', e.type); if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'socket-closed') reconnectPeer(); });
+    V.peer.on('disconnected', () => reconnectPeer());
     await new Promise((res, rej) => { V.peer.once('open', res); setTimeout(() => rej(new Error('timeout')), 15000); }).catch(() => null);
     if (!V.peer.open) { V.chain.raw.getTracks().forEach(t => t.stop()); V.chain = null; V.mic = null; return toast('Não deu para conectar a voz agora. Tente de novo.'); }
   }
@@ -2184,6 +2192,32 @@ function syncCalls() {
     if (V.screen && !V.calls.has(uid + ':screen-out')) startCall(uid, p.peer, 'screen', V.screen);
   }
 }
+let reconnTimer = null, reconnTries = 0;
+function reconnectPeer() {
+  if (!V.peer || V.peer.destroyed || !V.room || reconnTimer) return;
+  reconnTimer = setTimeout(() => {
+    reconnTimer = null;
+    if (!V.peer || V.peer.destroyed || !V.room || V.peer.open) { reconnTries = 0; return; }
+    reconnTries++;
+    try { V.peer.reconnect(); } catch {}
+    if (reconnTries === 3) toast('Reconectando a voz… se demorar, saia e entre de novo na sala.');
+    setTimeout(() => { if (V.peer && !V.peer.open && V.room) reconnectPeer(); else { reconnTries = 0; syncCalls(); } }, 4000);
+  }, Math.min(1000 * 2 ** reconnTries, 15000));
+}
+// 2) se a conexão de alguém falhar (troca de Wi-Fi/4G, internet piscou), refaz sozinha
+function watchPc(call) {
+  const pc = call.peerConnection; if (!pc || pc._watched) return; pc._watched = true;
+  let t = null;
+  const check = () => {
+    const s = pc.connectionState || pc.iceConnectionState;
+    if (s === 'failed') { clearTimeout(t); if (V.calls.get(call._key) === call) { closeVCall(call._key); setTimeout(syncCalls, 1200); } }
+    else if (s === 'disconnected') { clearTimeout(t); t = setTimeout(() => { const s2 = pc.connectionState || pc.iceConnectionState; if ((s2 === 'disconnected' || s2 === 'failed') && V.calls.get(call._key) === call) { closeVCall(call._key); setTimeout(syncCalls, 1200); } }, 7000); }
+    else if (s === 'connected') clearTimeout(t);
+  };
+  pc.addEventListener('connectionstatechange', check);
+  pc.addEventListener('iceconnectionstatechange', check);
+}
+setInterval(() => { if (V.room && V.peer && V.peer.open) syncCalls(); }, 6000); // confere a sala de tempos em tempos e refaz o que caiu
 function startCall(uid, peerId, kind, stream) {
   const out = stream.clone(); out.getTracks().forEach(t => t.enabled = false);
   const call = V.peer.call(peerId, out, { metadata: { kind, uid: st.uid }, sdpTransform: kind === 'voice' ? opusSdp : screenSdp }); if (!call) return;
@@ -2192,6 +2226,7 @@ function startCall(uid, peerId, kind, stream) {
   V.calls.set(key, call);
   if (kind === 'voice') call.on('stream', s => { call._remote = s; showCall(call); });
   call.on('close', () => callClosed(call)); call.on('error', () => callClosed(call));
+  watchPc(call);
   guard(call, uid, () => { call._ok = true; enableOut(call); showCall(call); if (kind === 'screen') tuneScreenSender(call); });
 }
 function onIncomingCall(call) {
@@ -2202,6 +2237,7 @@ function onIncomingCall(call) {
   Object.assign(call, { _uid: uid, _kind: meta.kind, _key: key });
   if (meta.kind === 'voice') { const out = V.mic.clone(); out.getTracks().forEach(t => t.enabled = false); call._out = out; call.answer(out, { sdpTransform: opusSdp }); }
   else call.answer(undefined, { sdpTransform: screenSdp });
+  setTimeout(() => watchPc(call), 0);
   V.calls.set(key, call);
   call.on('stream', s => { call._remote = s; showCall(call); });
   call.on('close', () => callClosed(call)); call.on('error', () => callClosed(call));
