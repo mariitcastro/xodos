@@ -764,3 +764,11 @@ body { background: var(--bg-art); background-attachment: fixed; background-color
 .pname { display: inline-block; max-width: 100%; vertical-align: bottom; padding: 0 .12em; margin: 0 -.12em; -webkit-box-decoration-break: clone; box-decoration-break: clone; overflow: visible; white-space: nowrap; }
 .tile b, .mem b, .me-bar b { overflow: hidden; text-overflow: ellipsis; }
 .tile b .pname, .mem b .pname, .me-bar b .pname { max-width: none; }
+
+.qty-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.qty { padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--panel); font-weight: 700; font-size: 13px; }
+.qty.on { background: var(--grad); color: var(--ink); border-color: transparent; box-shadow: 0 4px 12px rgba(255,62,150,.25); }
+.inv-badge { margin-left: 8px; font-size: 11px; font-weight: 800; background: var(--grad); color: var(--ink); border-radius: 999px; padding: 1px 8px; vertical-align: middle; }
+.inv-bar { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; margin-top: 4px; max-width: 220px; }
+.inv-bar i { display: block; height: 100%; background: var(--grad); }
+.list-row .t small { display: block; }

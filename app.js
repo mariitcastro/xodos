@@ -266,7 +266,7 @@ function showForgot() {
     el('button', { class: 'btn ghost', text: 'Voltar', onclick: () => showLogin() }));
 }
 const INVITE_MSG = {
-  used: ['Esse convite já foi usado', 'Cada convite vale para uma pessoa só, e esse já foi usado para criar uma conta. Peça um convite novo para quem te chamou.'],
+  used: ['Esse convite já foi usado', 'Todas as vagas desse convite já foram usadas. Peça um convite novo para quem te chamou.'],
   expired: ['Esse convite venceu', 'Os convites valem por 7 dias. Peça um convite novo para quem te chamou.'],
   invalid: ['Convite não encontrado', 'Confira se o link chegou inteiro, ou peça um convite novo para quem te chamou.']
 };
@@ -1645,20 +1645,38 @@ async function adminTab(t, reload) {
       el('button', { class: 'btn small danger', text: 'Recusar', onclick: async () => { await rpc('admin_remove_user', { uid: p.id }); st.profiles.delete(p.id); renderAll(); reload(); } }))));
   }
   if (t === 'convites') {
-    const { data } = await sb.from('invites').select('*').order('created_at', { ascending: false });
+    const [{ data }, { data: usesData }] = await Promise.all([sb.from('invites').select('*').order('created_at', { ascending: false }), sb.from('invite_uses').select('*').order('used_at')]);
+    const usesBy = new Map(); for (const u of usesData || []) { if (!usesBy.has(u.code)) usesBy.set(u.code, []); usesBy.get(u.code).push(u.user_id); }
     const out = el('div');
-    const mk = el('button', { class: 'btn primary', text: 'Criar convite' });
-    mk.onclick = async () => { const code = await rpc('admin_create_invite'); const link = BASE + '?convite=' + code;
-      out.replaceChildren(el('p', { class: 'muted', style: 'margin:0', text: 'Mande este link só para a pessoa convidada. Ele vale para uma conta e vence em 7 dias. Mesmo usando o convite, a pessoa só entra depois que você aprovar.' }), el('div', { class: 'code-box', style: 'font-size:14px', text: link }), el('button', { class: 'btn small', text: 'Copiar link', onclick: () => copyText(link) }));
-      setTimeout(reload, 50000); };
+    let qty = 1;
+    const qtyRow = el('div', { class: 'qty-row', role: 'radiogroup', 'aria-label': 'Para quantas pessoas' });
+    const drawQty = () => qtyRow.replaceChildren(...[1, 2, 3, 4, 5].map(n => el('button', { type: 'button', class: 'qty' + (qty === n ? ' on' : ''), role: 'radio', 'aria-checked': String(qty === n), onclick: () => { qty = n; drawQty(); mk.textContent = n === 1 ? 'Criar convite para 1 pessoa' : `Criar convite para até ${n} pessoas`; } }, n === 1 ? '1 pessoa' : n + ' pessoas')));
+    const mk = el('button', { class: 'btn primary', text: 'Criar convite para 1 pessoa' });
+    drawQty();
+    mk.onclick = async () => {
+      const n = qty, code = await rpc('admin_create_invite', { max_uses: n }); const link = BASE + '?convite=' + code;
+      out.replaceChildren(el('p', { class: 'muted', style: 'margin:0', text: n === 1
+        ? 'Mande este link só para a pessoa convidada. Ele vale para uma conta e vence em 7 dias. Mesmo usando o convite, a pessoa só entra depois que você aprovar.'
+        : `Este link vale para até ${n} pessoas e vence em 7 dias. Quando ${n} pessoas usarem, ele acaba. Cada uma só entra depois que você aprovar.` }),
+        el('div', { class: 'code-box', style: 'font-size:14px', text: link }), el('button', { class: 'btn small', text: 'Copiar link', onclick: () => copyText(link) }));
+      setTimeout(reload, 50000);
+    };
     const rows = (data || []).map(i => {
-      const used = i.used_by ? st.profiles.get(i.used_by) : null, expired = new Date(i.expires_at) < new Date();
-      return el('div', { class: 'list-row' }, el('div', { class: 't' }, el('b', { text: i.code, style: 'font-family:ui-monospace,monospace;letter-spacing:.08em' }),
-        el('small', { class: i.used_by || expired ? 'inv-dead' : 'inv-ok', text: i.used_by ? '✔️ Já usado por ' + (used ? used.display_name : 'alguém') + ' · não funciona mais' : expired ? '⌛ Vencido · não funciona mais' : '🟢 Valendo · vence em ' + new Date(i.expires_at).toLocaleDateString('pt-BR') })),
-        el('div', { class: 'acts' }, !i.used_by && !expired ? el('button', { class: 'btn small', text: 'Copiar link', onclick: () => copyText(BASE + '?convite=' + i.code) }) : null,
+      const max = i.max_uses || 1, used = i.uses || (i.used_by ? 1 : 0), full = used >= max, expired = new Date(i.expires_at) < new Date();
+      const who = (usesBy.get(i.code) || (i.used_by ? [i.used_by] : [])).map(id => (st.profiles.get(id) || {}).display_name || 'alguém');
+      const dead = full || expired;
+      const status = full ? `✔️ Esgotado (${used} de ${max}) · não funciona mais`
+        : expired ? `⌛ Vencido${used ? ` (${used} de ${max} usados)` : ''} · não funciona mais`
+        : `🟢 Valendo · ${max === 1 ? 'para 1 pessoa' : `${used} de ${max} vagas usadas`} · vence em ${new Date(i.expires_at).toLocaleDateString('pt-BR')}`;
+      return el('div', { class: 'list-row' }, el('div', { class: 't' },
+          el('b', {}, el('span', { text: i.code, style: 'font-family:ui-monospace,monospace;letter-spacing:.08em' }), max > 1 ? el('span', { class: 'inv-badge', text: `até ${max}` }) : null),
+          el('small', { class: dead ? 'inv-dead' : 'inv-ok', text: status }),
+          who.length ? el('small', { class: 'muted', text: 'Usado por: ' + who.join(', ') }) : null,
+          max > 1 && !dead ? el('div', { class: 'inv-bar', 'aria-hidden': 'true' }, el('i', { style: `width:${Math.round(used / max * 100)}%` })) : null),
+        el('div', { class: 'acts' }, !dead ? el('button', { class: 'btn small', text: 'Copiar link', onclick: () => copyText(BASE + '?convite=' + i.code) }) : null,
           el('button', { class: 'btn small ghost', text: 'Apagar', onclick: async () => { await sb.from('invites').delete().eq('code', i.code); reload(); } })));
     });
-    return el('div', { class: 'field', style: 'gap:10px' }, mk, out, el('h3', { class: 'section-title', text: 'Convites criados' }), ...(rows.length ? rows : [el('p', { class: 'muted', text: 'Nenhum convite ainda.' })]));
+    return el('div', { class: 'field', style: 'gap:10px' }, el('span', { class: 'label', text: 'Para quantas pessoas?' }), qtyRow, mk, out, el('h3', { class: 'section-title', text: 'Convites criados' }), ...(rows.length ? rows : [el('p', { class: 'muted', text: 'Nenhum convite ainda.' })]));
   }
   if (t === 'membros') {
     const list = members().filter(p => p.id !== st.uid);
