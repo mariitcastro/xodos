@@ -1355,7 +1355,7 @@ async function buildMic() {
     const src = a.createMediaStreamSource(raw), gain = a.createGain(), gate = a.createGain(), an = a.createAnalyser(), dest = a.createMediaStreamDestination();
     an.fftSize = 1024; gain.gain.value = c.inVol;
     let ns = null;
-    if (c.ai) { const bin = await ensureNs(a); if (bin) { try { ns = rnnoiseNode(a, bin); } catch { ns = null; } } }
+    if (c.ai) { const bin = await Promise.race([ensureNs(a), new Promise(r => setTimeout(() => r(null), 4000))]); if (bin) { try { ns = rnnoiseNode(a, bin); } catch { ns = null; } } }
     if (ns) { src.connect(ns); ns.connect(gain); } else src.connect(gain);
     gain.connect(an); gain.connect(gate); gate.connect(dest);
     if (!dest.stream.getAudioTracks().length) return rawChain(raw);
@@ -2170,7 +2170,7 @@ function renderRoom() {
         el('button', { class: 'btn chat-toggle' + (V.chatOpen ? ' on' : ''), 'aria-label': 'Chat da sala', onclick: () => toggleRoomChat() }, icon('i-chat'), lbl('Chat'), el('span', { class: 'cbadge', hidden: !V.chatUnread, text: V.chatUnread })),
         el('button', { class: 'btn', 'aria-label': 'Configurar voz', onclick: openVoiceSettings }, icon('i-gear'), lbl('Áudio')),
         el('button', { class: 'btn danger', 'aria-label': 'Sair da sala', onclick: () => leaveRoom() }, icon('i-hang'), lbl('Sair')))
-    : el('div', { class: 'room-bar' }, el('button', { class: 'btn primary', onclick: () => joinRoom(c.id) }, icon('i-speaker'), lbl('Entrar na sala')),
+    : el('div', { class: 'room-bar' }, el('button', { class: 'btn primary', disabled: V.joining === c.id, onclick: () => joinRoom(c.id) }, icon('i-speaker'), lbl(V.joining === c.id ? 'Entrando…' : 'Entrar na sala')),
         el('button', { class: 'btn chat-toggle' + (V.chatOpen ? ' on' : ''), 'aria-label': 'Chat da sala', onclick: () => toggleRoomChat() }, icon('i-chat'), lbl('Chat'), el('span', { class: 'cbadge', hidden: !V.chatUnread, text: V.chatUnread })));
   const topic = here ? 'Use fone de ouvido para não fazer eco.' : people.length ? people.length + ' na sala' : 'A sala está vazia';
   const stage = el('div', { class: 'room-stage' },
@@ -2275,6 +2275,14 @@ class MiniPeer extends Emitter {
 }
 async function joinRoom(id) {
   if (V.room === id) return openRoom(id);
+  if (V.joining) return toast('Calma, já estou entrando na sala…');
+  V.joining = id; if (st.view && st.view.kind === 'room') renderRoom();
+  const slow = setTimeout(() => { if (V.joining === id) toast('Se aparecer um aviso pedindo o microfone, toque em Permitir 🎙️'); }, 6000);
+  try { await joinRoomNow(id); }
+  catch (e) { console.warn('joinRoom', e); toast('Não consegui entrar na sala (' + ((e && (e.name || e.message)) || 'erro') + '). Feche e abra o app e tente de novo.'); }
+  finally { clearTimeout(slow); V.joining = null; if (st.view && st.view.kind === 'room') renderRoom(); }
+}
+async function joinRoomNow(id) {
   if (V.room) leaveRoom(true);
   const a0 = ac(); if (a0 && a0.state !== 'running') a0.resume().catch(() => {});
   try { V.cfg = voiceCfg(); V.chain = await buildMic(); V.mic = V.chain.stream; }
