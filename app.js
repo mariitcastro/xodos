@@ -132,9 +132,9 @@ const FONTS = {
 };
 const DECOS = { '': { label: 'Nenhuma', e: '' }, laco: { label: 'Laço', e: '🎀' }, coracoes: { label: 'Corações', e: '💗' }, brilhos: { label: 'Brilhos', e: '✨' }, coroa: { label: 'Coroa', e: '👑' }, flores: { label: 'Flores', e: '🌸' }, estrela: { label: 'Estrela', e: '⭐' } };
 const FRAMES = { '': { label: 'Nenhuma' }, neon: { label: 'Neon' }, rgb: { label: 'RGB gamer' }, arcoiris: { label: 'Arco-íris' }, coracoes: { label: 'Corações' }, flores: { label: 'Florzinhas' },
-  estrelas: { label: 'Estrelas' }, bolhas: { label: 'Oceano' }, neve: { label: 'Neve' }, bengala: { label: 'Natal' }, gatinho: { label: 'Gatinho', head: 1 }, anjo: { label: 'Anjinho', head: 1 }, diabinho: { label: 'Diabinho', head: 1 } };
+  estrelas: { label: 'Estrelas' }, bolhas: { label: 'Oceano' }, neve: { label: 'Neve' }, bengala: { label: 'Natal' }, primavera: { label: 'Primavera' }, verao: { label: 'Verão' }, outono: { label: 'Outono' }, inverno: { label: 'Inverno', head: 1 }, gatinho: { label: 'Gatinho', head: 1 }, anjo: { label: 'Anjinho', head: 1 }, diabinho: { label: 'Diabinho', head: 1 } };
 const EFFECTS = { '': { label: 'Nenhum', e: '∅' }, neve: { label: 'Neve', e: '❄️', m: 'fall' }, coracoes: { label: 'Corações', e: '💗', m: 'rise' }, brilhos: { label: 'Brilhos', e: '✨', m: 'twinkle' },
-  petalas: { label: 'Pétalas', e: '🌸', m: 'fall' }, bolhas: { label: 'Bolhas', e: '🫧', m: 'rise' }, estrelas: { label: 'Estrelas', e: '⭐', m: 'twinkle' } };
+  petalas: { label: 'Pétalas', e: '🌸', m: 'fall' }, primavera: { label: 'Primavera', e: '🦋', m: 'fall' }, verao: { label: 'Verão', e: '☀️', m: 'twinkle' }, outono: { label: 'Outono', e: '🍂', m: 'fall' }, inverno: { label: 'Inverno', e: '❄️', m: 'fall' }, bolhas: { label: 'Bolhas', e: '🫧', m: 'rise' }, estrelas: { label: 'Estrelas', e: '⭐', m: 'twinkle' } };
 const fxLayer = k => EFFECTS[k] && k ? el('div', { class: 'pc-fx fx-' + k + ' ' + EFFECTS[k].m, 'aria-hidden': 'true' }, el('i', { class: 'l1' }), el('i', { class: 'l2' })) : null;
 const PALETTES = [['#FF3E96', '#FF83FA'], ['#FFB3D1', '#FFE3F0'], ['#EE6AA7', '#B865F0'], ['#FF9EC4', '#FFD86B'], ['#C084FC', '#7DD3FC'], ['#FF7A9A', '#FFC2A8'], ['#F472B6', '#FDE68A'], ['#6EE7B7', '#F9A8D4']];
 const hex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : null;
@@ -1246,6 +1246,10 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 8, date: '06/12/2026', title: 'As 4 estações 🌸☀️🍂❄️', items: [
+    ['🎨', 'Temas novos: Primavera, Verão, Outono e Inverno (em Configurações → Aparência)'],
+    ['🖼️', 'Molduras da foto: coroa de flores com borboletas, sol e hibisco, folhas de outono com bolotinha, e gorro com cachecol'],
+    ['✨', 'Efeitos no perfil: borboletas e pétalas, brilho de sol, folhas caindo e neve de inverno']] },
   { id: 7, date: '06/12/2026', title: 'Escolher o microfone 🎙️', items: [
     ['▾', 'Setinha ao lado do botão Microfone, na sala: escolha qual microfone usar sem sair da call'],
     ['🔊', 'Dali também dá para escolher por onde sai o som (fone ou caixinha)'],
@@ -1764,7 +1768,7 @@ function syncSnow() {
 function themePanel() {
   const opts = [['light', 'Rosinha 🎀', 'Clarinho, com corações e lacinhos'], ['dark', 'Noite rosa 🌙', 'Escurinho e aconchegante'],
     ['aqua', 'Aqua Splash 🌊', 'Água fresquinha, azul e turquesa'], ['oceano', 'Oceano 🐚', 'Fundo do mar à noite'], ['lavanda', 'Lavanda 💜', 'Lilás clarinho e florzinhas'],
-    ['menta', 'Menta 🌿', 'Verdinho calmo, com folhinhas'], ['pordosol', 'Pôr do sol 🌅', 'Laranja, coral e dourado'], ['meianoite', 'Meia-noite 🌌', 'Azul profundo e estrelinhas'], ['natal', 'Natalino 🎄', 'Neve, luzinhas e gorrinho do Papai Noel'], ['natal-dia', 'Natal de dia ☃️', 'Azul-gelo e vermelho, com neve e gorrinho'], ['auto', 'Automático', 'Segue o seu aparelho']];
+    ['menta', 'Menta 🌿', 'Verdinho calmo, com folhinhas'], ['primavera', 'Primavera 🌸', 'Florzinhas, verde e rosinha'], ['verao', 'Verão ☀️', 'Sol, mar e um degradê quentinho'], ['outono', 'Outono 🍂', 'Folhas caindo, laranja e caramelo'], ['inverno', 'Inverno ❄️', 'Azul-gelo, branquinho e floquinhos'], ['pordosol', 'Pôr do sol 🌅', 'Laranja, coral e dourado'], ['meianoite', 'Meia-noite 🌌', 'Azul profundo e estrelinhas'], ['natal', 'Natalino 🎄', 'Neve, luzinhas e gorrinho do Papai Noel'], ['natal-dia', 'Natal de dia ☃️', 'Azul-gelo e vermelho, com neve e gorrinho'], ['auto', 'Automático', 'Segue o seu aparelho']];
   const grid = el('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Tema' });
   const snow = el('input', { type: 'checkbox' }); snow.checked = snowOn();
   snow.onchange = () => { try { localStorage.setItem('xodos-snow', snow.checked ? 'on' : 'off'); } catch {} syncSnow(); };
