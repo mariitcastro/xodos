@@ -2623,7 +2623,11 @@ function guard(call, uid, onOk) {
   let n = 0;
   const t = setInterval(() => {
     const pc = call.peerConnection;
-    const local = fpOf(pc && pc.localDescription && pc.localDescription.sdp), remote = fpOf(pc && pc.remoteDescription && pc.remoteDescription.sdp);
+    let local = null, remote = null;
+    try { // no Firefox, ler uma conexão já fechada dá erro: aí é só parar de conferir
+      if (pc && pc.signalingState === 'closed') throw new Error('fechada');
+      local = fpOf(pc && pc.localDescription && pc.localDescription.sdp); remote = fpOf(pc && pc.remoteDescription && pc.remoteDescription.sdp);
+    } catch { clearInterval(t); if (V.calls.get(call._key) === call) closeVCall(call._key); return; }
     if (local && remote) { clearInterval(t); V.checks[id].mine = remote; st.lobby.send({ type: 'broadcast', event: 'fp', payload: { to: uid, from: st.uid, id, fp: local } }); checkFp(id); }
     else if (++n > 150 || !V.calls.has(call._key)) { clearInterval(t); if (V.calls.get(call._key) === call) closeVCall(call._key); }
   }, 200);
