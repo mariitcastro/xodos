@@ -1188,21 +1188,32 @@ function profileEditor() {
   const draft = { ...me, style: { ...styleOf(me) } }; const files = { avatar: null, banner: null };
   const custom = el('div', { class: 'field', style: 'gap:14px' });
   const preview = el('div');
-  const refresh = () => {
+  const drawCard = () => {
     const p = { ...draft };
     const card = profileCard({ ...p, avatar_path: files.avatar ? null : p.avatar_path, banner_path: files.banner ? null : p.banner_path });
     if (files.avatar) { const av = card.querySelector('.pc-av .av span'); if (av) av.replaceWith(el('img', { src: URL.createObjectURL(files.avatar), alt: '' })); }
     if (files.banner) { const bn = card.querySelector('.pc-banner'); bn.style.background = ''; bn.append(el('img', { src: URL.createObjectURL(files.banner), alt: '' })); }
     preview.replaceChildren(card);
-    drawCustom();
+  };
+  const refresh = () => { drawCard(); drawCustom(); };
+  const mkMini = () => {
+    const nm = draft.display_name || 'Seu nome';
+    const fake = { ...me, ...draft, avatar_path: files.avatar ? null : draft.avatar_path, style: { ...draft.style } };
+    return el('div', { class: 'mini-prev' }, avatarEl(fake, 38), el('div', { class: 't' }, el('div', {}, el('b', { text: nm, style: nameStyle(fake, colorFor(st.uid)) }), el('time', { text: ' Hoje' })), el('span', { text: 'É assim que eu apareço no chat 💖' })));
   };
   const setS = (k, v) => { draft.style[k] = v; refresh(); };
-  const colorIn = (k, label) => { const i = el('input', { type: 'color', value: draft.style[k] || '#FF3E96', 'aria-label': label, title: label }); i.oninput = () => setS(k, i.value); return i; };
+  const colorIn = (k, label) => {
+    const i = el('input', { type: 'color', value: draft.style[k] || '#FF3E96', 'aria-label': label, title: label });
+    let raf = 0;
+    i.oninput = () => { draft.style[k] = i.value; if (raf) return; raf = requestAnimationFrame(() => { raf = 0; drawCard(); const mp = custom.querySelector('.mini-prev'); if (mp) mp.replaceWith(mkMini()); }); };
+    i.onchange = () => setS(k, i.value);
+    return i;
+  };
   const drawCustom = () => {
     const st_ = draft.style, nm = draft.display_name || 'Seu nome';
     const fake = { ...me, ...draft, avatar_path: files.avatar ? null : draft.avatar_path, style: { ...draft.style } };
     custom.replaceChildren(
-      el('div', { class: 'mini-prev' }, avatarEl(fake, 38), el('div', { class: 't' }, el('div', {}, el('b', { text: nm, style: nameStyle(fake, colorFor(st.uid)) }), el('time', { text: ' Hoje' })), el('span', { text: 'É assim que eu apareço no chat 💖' }))),
+      mkMini(),
       el('h3', { class: 'section-title', text: '🎨 Cores do perfil' }),
       el('div', { class: 'swatches' }, ...PALETTES.map(([a, b]) => el('button', { type: 'button', class: 'pal' + (st_.p === a && st_.a === b ? ' on' : ''), style: `background:linear-gradient(135deg,${a},${b})`, 'aria-label': 'Paleta', onclick: () => { draft.style.p = a; draft.style.a = b; refresh(); } })),
         el('label', { class: 'pal-custom' }, 'Livre:', colorIn('p', 'Cor principal'), colorIn('a', 'Cor de destaque')),
