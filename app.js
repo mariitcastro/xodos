@@ -1289,9 +1289,45 @@ function openProfile(uid) {
   if (song) song.attach(card.querySelector('.pc-song'));
   close = modal(p.display_name, card, { bare: true, onClose: () => song && song.stop() });
 }
+// YouTube: link → id e tempo de início
+function ytParse(v) {
+  const t = String(v || '').trim(); let u; try { u = new URL(/^https?:/i.test(t) ? t : 'https://' + t); } catch { return null; }
+  const h = u.hostname.replace(/^(www|m|music)\./, ''); let id = null;
+  if (h === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+  else if (h === 'youtube.com' || h === 'youtube-nocookie.com') id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|embed|live|v)\/([\w-]{11})/) || [])[1];
+  if (!id || !/^[\w-]{11}$/.test(id)) return null;
+  const tt = u.searchParams.get('t') || u.searchParams.get('start') || ''; let start = 0;
+  const m = String(tt).match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/); if (m) start = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+  return { id, start: Math.min(start, 3600) };
+}
+const YT_ORIGIN = 'https://www.youtube-nocookie.com';
+function ytPlayer(id, start, { auto = false, vol = 35, onState, onError, onTitle } = {}) {
+  const src = `${YT_ORIGIN}/embed/${id}?enablejsapi=1&controls=0&playsinline=1&rel=0&modestbranding=1&loop=1&playlist=${id}&mute=1${auto ? '&autoplay=1' : ''}${start ? '&start=' + start : ''}&origin=${encodeURIComponent(location.origin)}`;
+  const fr = el('iframe', { class: 'yt-frame', src, title: 'Música do YouTube', allow: 'autoplay; encrypted-media', referrerpolicy: 'strict-origin-when-cross-origin' });
+  let ready = false, want = auto ? 'play' : null, dead = false;
+  const cmd = (func, args = []) => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), YT_ORIGIN); } catch {} };
+  const go = () => { if (want === 'play') { cmd('unMute'); cmd('setVolume', [vol]); cmd('playVideo'); } else if (want === 'pause') cmd('pauseVideo'); };
+  const onMsg = e => {
+    if (e.origin !== YT_ORIGIN || e.source !== fr.contentWindow) return;
+    let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
+    if (d.event === 'onReady') { ready = true; go(); }
+    else if (d.event === 'onStateChange') onState && onState(d.info === 1);
+    else if (d.event === 'onError') onError && onError(d.info);
+    else if (d.event === 'infoDelivery' && d.info) { if (d.info.playerState != null) onState && onState(d.info.playerState === 1); if (d.info.videoData && d.info.videoData.title) onTitle && onTitle(d.info.videoData.title); }
+  };
+  addEventListener('message', onMsg);
+  fr.addEventListener('load', () => { const hi = () => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_ORIGIN); } catch {} }; hi(); setTimeout(hi, 400); setTimeout(hi, 1200); });
+  return {
+    el: fr,
+    play() { want = 'play'; if (ready) go(); },
+    pause() { want = 'pause'; if (ready) go(); },
+    destroy() { if (dead) return; dead = true; removeEventListener('message', onMsg); cmd('pauseVideo'); fr.remove(); }
+  };
+}
 // música do perfil: começa baixinho quando alguém abre o cartão e para ao fechar
 const songAuto = () => { try { return localStorage.getItem('xodos-song-auto') !== 'off'; } catch { return true; } };
 function profileSong(p) {
+  if (String(p.song_path).startsWith('yt:')) return profileYt(p);
   let a = null, box = null, fadeT = null, dead = false;
   const target = () => V.room ? .12 : .35; // em chamada fica bem baixinho pra não atrapalhar a conversa
   const btn = el('button', { class: 'pc-song-btn', 'aria-label': 'Tocar música', title: 'Tocar / pausar', onclick: () => a && !a.paused ? pause() : play() }, el('span', { text: '▶' }));
@@ -1311,6 +1347,20 @@ function profileSong(p) {
     btn,
     attach(el_) { box = el_; if (songAuto()) play(); },
     stop() { dead = true; if (a) fade(0, 350, () => { a.pause(); a.removeAttribute('src'); a.load(); }); }
+  };
+}
+function profileYt(p) {
+  const id = String(p.song_path).slice(3); let box = null, on = false, yt = null;
+  const btn = el('button', { class: 'pc-song-btn', 'aria-label': 'Tocar música', title: 'Tocar / pausar', onclick: () => on ? yt.pause() : yt.play() }, el('span', { text: '▶' }));
+  const mark = v => { on = v; if (box) box.classList.toggle('playing', v); btn.firstChild.textContent = v ? '❚❚' : '▶'; btn.setAttribute('aria-label', v ? 'Pausar música' : 'Tocar música'); };
+  return {
+    btn,
+    attach(el_) {
+      box = el_; if (!box) return;
+      yt = ytPlayer(id, +p.song_start || 0, { auto: songAuto(), vol: V.room ? 12 : 35, onState: mark, onError: () => { mark(false); box.classList.add('yt-err'); box.querySelector('.pc-song-t').textContent = 'Esse vídeo não deixa tocar fora do YouTube 😢'; } });
+      box.classList.add('yt'); box.prepend(el('div', { class: 'yt-mini' }, yt.el));
+    },
+    stop() { yt && yt.destroy(); }
   };
 }
 const AUDIO_EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'audio/flac': 'flac' };
@@ -1344,7 +1394,8 @@ const NEWS = [
   { id: 15, date: '07/12/2026', title: 'Música no perfil 🎵', items: [
     ['🎶', 'Agora dá pra colocar uma música no seu perfil: ela toca baixinho quando alguém abre o seu cartão'],
     ['⏱️', 'Dá pra escolher em que parte a música começa (o refrão, por exemplo)'],
-    ['🔕', 'Não quer ouvir as músicas dos outros? Desmarque "Tocar sozinho" em Meu perfil']] },
+    ['🔕', 'Não quer ouvir as músicas dos outros? Desmarque "Tocar sozinho" em Meu perfil'],
+    ['▶️', 'Também dá pra usar um link do YouTube: procure a música e cole o link']] },
   { id: 14, date: '06/12/2026', title: "Joguinho I'm Not Extinct 🦖", items: [
     ['🎮', "Tem um joguinho no Xodó'S! Toque no 🦖 na barra da esquerda pra jogar I'm Not Extinct"],
     ['🦕', 'Terminou uma partida? Ganha a medalha Sobrevivente no perfil'],
@@ -1492,20 +1543,56 @@ function profileEditor() {
   const pick = kind => { const f = el('input', { type: 'file', accept: IMG_TYPES.join(',') }); f.onchange = () => { const x = f.files[0]; if (x && checkImage(x, 8)) { files[kind] = x; refresh(); } }; f.click(); };
   // 🎵 música do perfil (fica fora do "custom" para os campos não perderem o foco enquanto digita)
   const songBox = el('div', { class: 'field song-box', style: 'gap:10px' });
-  let testA = null;
-  const stopTest = () => { if (testA) { testA.pause(); testA = null; } };
+  let testA = null, testYt = null, songMode = null;
+  const stopTest = () => { if (testA) { testA.pause(); testA = null; } if (testYt) { testYt.destroy(); testYt = null; } };
   const drawSong = () => {
-    const has = files.song || draft.song_path;
+    const has = files.song || draft.song_path, isYt = String(draft.song_path || '').startsWith('yt:') && !files.song;
+    if (songMode == null) songMode = isYt ? 'yt' : 'file';
     const title = el('input', { class: 'input', maxlength: '80', placeholder: 'Nome da música (ex.: Cantora - Música)', value: draft.song_title || '' });
     title.oninput = () => { draft.song_title = title.value; drawCard(); };
     const start = el('input', { class: 'input', style: 'max-width:110px', placeholder: '0:00', value: mmss(+draft.song_start || 0), 'aria-label': 'Começar em' });
     start.onchange = () => { draft.song_start = Math.min(3600, parseMmss(start.value)); start.value = mmss(draft.song_start); };
     const pickSong = () => { const f = el('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.ogg,.wav,.aac,.flac,.webm' }); f.onchange = () => { const x = f.files[0]; if (!x) return; if (!audioType(x)) return toast('Esse arquivo não parece uma música (use mp3, m4a, ogg ou wav).'); if (x.size > 8 * 1024 * 1024) return toast('A música pode ter até 8 MB. Tente um trecho menor ou um mp3.'); stopTest(); files.song = x; if (!draft.song_title) draft.song_title = x.name.replace(/\.[^.]+$/, '').slice(0, 80); draft.song_start = 0; drawSong(); drawCard(); }; f.click(); };
-    const test = async () => { if (testA) return stopTest(), drawSong(); const u = files.song ? URL.createObjectURL(files.song) : await signedUrl('profiles', draft.song_path); if (!u) return; testA = new Audio(u); testA.volume = .35; testA.addEventListener('loadedmetadata', () => { testA && (testA.currentTime = Math.min(+draft.song_start || 0, Math.max(0, testA.duration - 1))); }, { once: true }); testA.play().catch(() => {}); testA.onended = () => { testA = null; drawSong(); }; drawSong(); };
+    const test = async () => { if (testA) return stopTest(), drawSong(); if (isYt) return; const u = files.song ? URL.createObjectURL(files.song) : await signedUrl('profiles', draft.song_path); if (!u) return; testA = new Audio(u); testA.volume = .35; testA.addEventListener('loadedmetadata', () => { testA && (testA.currentTime = Math.min(+draft.song_start || 0, Math.max(0, testA.duration - 1))); }, { once: true }); testA.play().catch(() => {}); testA.onended = () => { testA = null; drawSong(); }; drawSong(); };
     const auto = el('input', { type: 'checkbox', checked: songAuto() }); auto.onchange = () => { try { localStorage.setItem('xodos-song-auto', auto.checked ? 'on' : 'off'); } catch {} };
+    const modeTabs = el('div', { class: 'tabs' }, ...[['yt', '▶️ Link do YouTube'], ['file', '📁 Arquivo de música']].map(([k, l]) => el('button', { type: 'button', class: songMode === k ? 'active' : '', text: l, onclick: () => { songMode = k; stopTest(); drawSong(); } })));
+    if (songMode === 'yt') {
+      const link = el('input', { class: 'input', placeholder: 'Cole aqui o link do YouTube', value: isYt ? 'https://youtu.be/' + draft.song_path.slice(3) + (draft.song_start ? '?t=' + draft.song_start : '') : '' });
+      const q = el('input', { class: 'input', placeholder: 'Nome da música ou da cantora', value: '' });
+      const msg = el('small', { class: 'muted' });
+      const searchA = el('a', { class: 'btn small', target: '_blank', rel: 'noopener noreferrer', href: 'https://www.youtube.com/results?search_query=' }, '🔎 Procurar no YouTube');
+      const upd = () => { searchA.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q.value.trim() || draft.song_title || 'música'); };
+      q.oninput = upd; upd();
+      const prev = el('div', { class: 'yt-prev' });
+      const apply = () => {
+        const r = ytParse(link.value); if (!link.value.trim()) { msg.textContent = ''; return; }
+        if (!r) { msg.textContent = '⚠️ Esse link não parece do YouTube. Copie o link do vídeo (botão Compartilhar → Copiar).'; return; }
+        stopTest(); files.song = null; const changed = draft.song_path !== 'yt:' + r.id; draft.song_path = 'yt:' + r.id; if (r.start || changed) draft.song_start = r.start;
+        if (changed && (!draft.song_title || /\.(mp3|m4a|ogg|wav)$/i.test(draft.song_title))) draft.song_title = '';
+        msg.textContent = '✓ Link certinho! Dá pra testar com ▶ Ouvir.'; drawSong(); drawCard();
+      };
+      link.onchange = apply; link.onpaste = () => setTimeout(apply, 0);
+      songBox.replaceChildren(
+        el('h3', { class: 'section-title', text: '🎵 Música do perfil' }),
+        el('p', { class: 'muted', style: 'margin:-4px 0 0;font-size:12px', text: 'Toca baixinho quando alguém abre o seu perfil, e para quando fecha.' }),
+        modeTabs,
+        el('div', { class: 'upload-row' }, q, searchA),
+        el('small', { class: 'muted', text: 'Achou? No YouTube toque em Compartilhar → Copiar link e cole aqui embaixo 👇' }),
+        field('Link do YouTube', link), msg,
+        isYt ? el('div', { class: 'upload-row' },
+          el('button', { type: 'button', class: 'btn small ghost', text: testYt ? '⏹ Parar' : '▶ Ouvir', onclick: () => { if (testYt) { stopTest(); return drawSong(); } stopTest(); testYt = ytPlayer(draft.song_path.slice(3), +draft.song_start || 0, { auto: true, onError: () => { msg.textContent = '😢 Esse vídeo não deixa tocar fora do YouTube. Tente outro (vídeos com "lyrics" ou "áudio" costumam funcionar).'; }, onTitle: tt => { if (!draft.song_title) { draft.song_title = tt.slice(0, 80); title.value = draft.song_title; drawCard(); } } }); prev.replaceChildren(testYt.el); drawSong(); } }),
+          el('button', { type: 'button', class: 'btn small ghost', text: 'Tirar música', onclick: () => { stopTest(); draft.song_path = null; draft.song_title = null; draft.song_start = 0; drawSong(); drawCard(); } })) : null,
+        prev,
+        isYt ? field('Nome que aparece no perfil', title) : null,
+        isYt ? field('Começar em (minuto:segundo)', start) : null,
+        el('label', { class: 'check-row' }, auto, el('span', { text: 'Tocar sozinho quando eu abrir o perfil de alguém' })));
+      if (testYt) prev.replaceChildren(testYt.el);
+      return;
+    }
     songBox.replaceChildren(
       el('h3', { class: 'section-title', text: '🎵 Música do perfil' }),
       el('p', { class: 'muted', style: 'margin:-4px 0 0;font-size:12px', text: 'Toca baixinho quando alguém abre o seu perfil, e para quando fecha. Arquivo de áudio (mp3, m4a, ogg…) até 8 MB.' }),
+      modeTabs,
       el('div', { class: 'upload-row' },
         el('button', { type: 'button', class: 'btn small', text: has ? 'Trocar música' : 'Escolher música', onclick: pickSong }),
         has ? el('button', { type: 'button', class: 'btn small ghost', text: testA ? '⏹ Parar' : '▶ Ouvir', onclick: test }) : null,
@@ -1540,8 +1627,8 @@ function profileEditor() {
       if (files.song) {
         busy(save, true, 'Enviando a música…'); const ty = audioType(files.song);
         const path = `${st.uid}/song-${uuid()}.${AUDIO_EXT[ty] || 'mp3'}`; const { error } = await sb.storage.from('profiles').upload(path, files.song, { contentType: ty, cacheControl: '31536000' }); if (error) throw error;
-        upd.song_path = path; if (me.song_path) old.push(me.song_path);
-      } else if (!draft.song_path && me.song_path) { upd.song_path = null; old.push(me.song_path); }
+        upd.song_path = path; if (me.song_path && !me.song_path.startsWith('yt:')) old.push(me.song_path);
+      } else if (draft.song_path !== me.song_path) { upd.song_path = draft.song_path || null; if (me.song_path && !me.song_path.startsWith('yt:')) old.push(me.song_path); }
       const hasSong = files.song || draft.song_path;
       upd.song_title = hasSong ? (String(draft.song_title || '').trim().slice(0, 80) || null) : null; upd.song_start = hasSong ? Math.max(0, Math.min(3600, +draft.song_start || 0)) : 0;
       stopTest();

@@ -1333,3 +1333,13 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 @media (prefers-reduced-motion: reduce) { .pc-song.playing .pc-eq i { animation: none; height: 70%; } }
 .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
 .check-row input { accent-color: var(--hot); width: 16px; height: 16px; }
+/* música do YouTube no cartão */
+.pc-song.yt { padding-left: 4px; }
+.pc-song .yt-mini { flex: none; width: 64px; height: 36px; border-radius: 8px; overflow: hidden; background: #000; position: relative; }
+.pc-song .yt-mini iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
+.pc-song.yt-err .pc-song-t { white-space: normal; font-size: 12px; font-weight: 500; }
+.yt-prev:empty { display: none; }
+.yt-prev { width: 220px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; }
+.yt-prev iframe { width: 100%; height: 100%; border: 0; }
+.song-box .upload-row .input { flex: 1; min-width: 160px; }
+.song-box a.btn { text-decoration: none; }
