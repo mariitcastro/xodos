@@ -7,10 +7,12 @@ const { spawn } = require('child_process');
 const SITE = 'https://mariitcastro.github.io/xodos/';
 const ORIGIN = 'https://mariitcastro.github.io';
 
-// nada de "economizar" quando a janela vai para trás do jogo: é isso que travava a transmissão no navegador
+// a transmissão e a call não podem desacelerar quando a janela vai para trás do jogo...
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
-app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+// ...mas a janela escondida para de ser desenhada (sobra placa de vídeo para o jogo).
+// Captura de tela/janela pela placa de vídeo (Windows Graphics Capture), bem mais leve que o modo antigo.
+app.commandLine.appendSwitch('enable-features', 'AllowWgcScreenCapturer,AllowWgcWindowCapturer,AllowWgcZeroHz');
 app.setAppUserModelId('io.github.mariitcastro.xodos');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }

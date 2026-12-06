@@ -1996,6 +1996,32 @@ function mentionPicker(ta, wrap, v) {
 
 /* ---------------- janelinha da transmissão (Picture-in-Picture) e mini-tela ---------------- */
 // transmissão ao vivo nunca fica pausada: o iPhone pausa o vídeo ao sair da tela cheia/janelinha ou do app
+// prévia da sua própria tela: leve (15 quadros), reaproveitada, e desligada enquanto você está no jogo
+function selfPreview() {
+  if (!V.screen) return el('div');
+  if (!V.preview || V.preview._of !== V.screen) {
+    dropSelfPreview();
+    const t = V.screen.getVideoTracks()[0];
+    let track = t;
+    try { track = t.clone(); track.applyConstraints({ frameRate: { max: 15 } }).catch(() => {}); } catch { track = t; }
+    const v = el('video', { autoplay: true, playsinline: '' }); v.muted = true;
+    v._of = V.screen; v._track = track; v._stream = new MediaStream([track]);
+    V.preview = v;
+  }
+  const v = V.preview;
+  if (!previewAway() && v.srcObject !== v._stream) { v.srcObject = v._stream; v.play().catch(() => {}); }
+  return v;
+}
+function dropSelfPreview() { const v = V.preview; V.preview = null; if (!v) return; v.srcObject = null; if (v._track && v._of && v._track !== v._of.getVideoTracks()[0]) v._track.stop(); v.remove(); }
+const previewAway = () => document.hidden || !document.hasFocus();
+function syncPreview() {
+  const v = V.preview; if (!v) return;
+  if (previewAway()) { if (v.srcObject) v.srcObject = null; }
+  else if (v._stream && v.srcObject !== v._stream) { v.srcObject = v._stream; v.play().catch(() => {}); }
+}
+document.addEventListener('visibilitychange', syncPreview);
+window.addEventListener('blur', () => setTimeout(syncPreview, 50)); // foi para o jogo
+window.addEventListener('focus', syncPreview);
 function keepLive(v) {
   if (v._live) return v; v._live = true;
   const resume = () => { if (v.srcObject && v.isConnected) setTimeout(() => v.play().catch(() => {}), 60); };
@@ -2169,6 +2195,7 @@ function renderRoom() {
   const addScreen = (stream, label, muted, uid) => {
     let v;
     if (uid) v = screenVideo(uid, stream);
+    else if (stream === V.screen) v = selfPreview();
     else { v = keepLive(el('video', { autoplay: true, playsinline: '' })); v.muted = muted; v.srcObject = stream; v.play().catch(() => {}); }
     const box = el('div', { class: 'screen' }, v, el('span', { class: 'tag', text: label }));
     if (uid) box.append(V.screenNoAudio.has(uid)
@@ -2408,7 +2435,7 @@ function startCall(uid, peerId, kind, stream) {
   if (kind === 'voice') call.on('stream', s => { call._remote = s; showCall(call); });
   call.on('close', () => callClosed(call)); call.on('error', () => callClosed(call));
   watchPc(call);
-  guard(call, uid, () => { call._ok = true; enableOut(call); showCall(call); if (kind === 'screen') tuneScreenSender(call); if (kind === 'cam') tuneCamSender(call); });
+  guard(call, uid, () => { call._ok = true; enableOut(call); showCall(call); if (kind === 'screen') retuneScreens(); if (kind === 'cam') tuneCamSender(call); });
 }
 function onIncomingCall(call) {
   refreshPresence();
@@ -2444,7 +2471,7 @@ async function filterIncoming(call) {
   const ctx = ac();
   if (!ctx || ctx.state !== 'running') { a.srcObject = call._remote; applyOutput(); return; }
   const busyPhone = IS_PHONE && [...V.calls.values()].filter(x => x._kind === 'voice' && x._proc && x._proc.ns && x !== call).length >= 3;
-  const bin = c.aiIn && !busyPhone ? await ensureNs(ctx) : null;
+  const bin = c.aiIn && !busyPhone && !V.screen ? await ensureNs(ctx) : null;
   if (V.calls.get(call._key) !== call) return;
   try {
     const keep = new Audio(); keep.muted = true; keep.srcObject = call._remote; keep.play().catch(() => {}); // o Chrome só libera o som remoto se ele estiver tocando num elemento
@@ -2459,6 +2486,7 @@ function refreshIncoming() { for (const c of V.calls.values()) if (c._kind === '
 function callClosed(call) {
   if (V.calls.get(call._key) !== call) return;
   V.calls.delete(call._key); delete V.checks[call.connectionId];
+  if (call._key.endsWith('screen-out')) setTimeout(retuneScreens, 0);
   if (call._out) call._out.getTracks().forEach(t => t.stop());
   if (call._proc) { if (call._proc.ns) call._proc.ns.destroy(); try { call._proc.src.disconnect(); } catch {} call._proc.keep.srcObject = null; call._proc = null; }
   if (call._kind === 'voice') { const a = V.audios.get(call._uid); if (a) { a.srcObject = null; a.remove(); V.audios.delete(call._uid); } delete meters[call._uid]; }
@@ -2753,6 +2781,7 @@ async function startScreen(kind) {
   else if (at && surf === 'monitor' && !ownAudioSafe()) toast('Atenção: está indo todo o som do computador, com as vozes da call. Para ninguém se ouvir, use "Só o jogo" ou "Aba do navegador".');
   try { const as = at && at.getSettings ? at.getSettings() : {}; window.__xodosReport && window.__xodosReport('diag share: modo=' + shareAudioMode() + ' superficie=' + surf + ' som=' + !!at + ' tiraCall=' + ownAudioSafe() + ' restrictOwnAudio=' + as.restrictOwnAudio); } catch {}
   vt.addEventListener('ended', stopScreen);
+  refreshIncoming();
   track(); syncCalls(); renderVoicePanel(); if (st.view && st.view.kind === 'room') renderRoom();
 }
 // vídeo: prefere H.264 (codificado pela placa de vídeo, mais leve para quem joga e para o iPhone de quem assiste)
@@ -2787,6 +2816,8 @@ function fastStart(sdp) {
   return lines.join('\r\n');
 }
 const screenSdp = sdp => fastStart(preferH264(opusMusic(sdp)));
+// quando muda quantas pessoas assistem, reajusta todas as transmissões
+const retuneScreens = () => { for (const c of V.calls.values()) if (c._key && c._key.endsWith('screen-out') && c._ok) tuneScreenSender(c); };
 async function tuneScreenSender(call) {
   const pc = call.peerConnection; if (!pc) return;
   const pr = SHARE_PRESETS[V.screenPreset] || SHARE_PRESETS.game;
@@ -2797,6 +2828,7 @@ async function tuneScreenSender(call) {
       const p = sender.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}];
       p.encodings[0].maxBitrate = Math.max(1500000, Math.round(pr.bitrate / Math.max(1, viewers * .75)));
       p.encodings[0].maxFramerate = pr.fps;
+      p.encodings[0].scaleResolutionDownBy = viewers >= 4 && V.screenPreset !== 'text' ? 1.5 : 1;
       p.degradationPreference = pr.keep;
       await sender.setParameters(p);
     } catch (e) { console.warn('ajuste da transmissão', e); }
@@ -2804,7 +2836,7 @@ async function tuneScreenSender(call) {
 }
 function stopScreen() {
   if (!V.screen) return;
-  V.screen.getTracks().forEach(t => t.stop()); V.screen = null; stopDesktopAudio();
+  V.screen.getTracks().forEach(t => t.stop()); V.screen = null; stopDesktopAudio(); dropSelfPreview(); refreshIncoming();
   for (const key of [...V.calls.keys()]) if (key.endsWith('screen-out')) closeVCall(key);
   track(); renderVoicePanel(); if (st.view && st.view.kind === 'room') renderRoom();
 }
