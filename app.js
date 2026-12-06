@@ -2090,11 +2090,36 @@ function joinLobby() {
     .on('broadcast', { event: 'sig' }, ({ payload }) => { if (V.peer && V.peer.handle) V.peer.handle(payload); })
     .subscribe(status => { if (status === 'SUBSCRIBED') track(); });
 }
-let presenceRaf = 0, presenceShown = {};
+let presenceRaf = 0, presenceShown = {}, lobbyBad = 0, lobbyFixing = false;
+// se a conexão em tempo real cair e não voltar sozinha, refaz; e confere se eu continuo aparecendo para os outros
+async function healLobby(now) {
+  if (!st.lobby || !st.uid || lobbyFixing) return;
+  if (st.lobby.state === 'joined') {
+    lobbyBad = 0;
+    const mine = st.lobby.presenceState()[st.uid] || [];
+    if (V.room ? !mine.some(m => m.room === V.room && m.peer === V.peerId) : !mine.length) track();
+    return;
+  }
+  if (!now && ++lobbyBad < 3) return;
+  lobbyBad = 0; lobbyFixing = true;
+  try { await sb.removeChannel(st.lobby); } catch {}
+  try { joinLobby(); } finally { lobbyFixing = false; }
+}
+setInterval(() => healLobby(false), 8000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => healLobby(false), 1500); });
+window.addEventListener('online', () => setTimeout(() => healLobby(true), 1500));
 function refreshPresence() {
   if (!st.lobby || st.lobby.state !== 'joined') return; // antes de conectar, fica com a última lista boa
   const s = st.lobby.presenceState(), next = {};
-  for (const [uid, metas] of Object.entries(s)) if (metas.length) next[uid] = metas[metas.length - 1];
+  // a mesma pessoa pode estar em vários aparelhos: vale o que está numa sala (senão, o mais recente)
+  for (const [uid, metas] of Object.entries(s)) if (metas.length) next[uid] = [...metas].reverse().find(m => m.room && m.peer) || metas[metas.length - 1];
+  if (V.room && st.uid) next[st.uid] = { ...(next[st.uid] || {}), room: V.room, peer: V.peerId, muted: V.muted, deaf: V.deaf, sharing: !!V.screen, cam: !!V.cam }; // eu sempre me vejo na sala
+  // quem está conectado comigo na voz continua aparecendo, mesmo se a internet dela piscar
+  if (V.room) for (const [key, call] of V.calls) {
+    if (!key.endsWith(':voice') || !call.peerConnection || call.peerConnection.connectionState !== 'connected') continue;
+    const uid = key.split(':')[0];
+    if (!next[uid] || next[uid].room !== V.room) { const prev = st.presence[uid] && st.presence[uid].room === V.room ? st.presence[uid] : {}; next[uid] = { ...prev, ...(next[uid] || {}), room: V.room, peer: call.peer }; }
+  }
   st.presence = next; st.online = new Set(Object.keys(next));
 }
 function onPresenceSync() {
