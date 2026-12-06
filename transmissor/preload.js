@@ -2,7 +2,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 if (location.origin === 'https://mariitcastro.github.io' && location.pathname.startsWith('/xodos/')) {
-  let onPcm = null, onEnded = null;
+  let onPcm = null, onEnded = null, onUpdate = null;
+  ipcRenderer.on('xd:update-ready', () => { if (onUpdate) onUpdate(); });
   ipcRenderer.on('xd:pcm', (_e, chunk) => { if (onPcm) onPcm(chunk); });
   ipcRenderer.on('xd:audio-ended', (_e, why) => { if (onEnded) onEnded(String(why || '')); });
   contextBridge.exposeInMainWorld('xodosDesktop', {
@@ -12,6 +13,8 @@ if (location.origin === 'https://mariitcastro.github.io' && location.pathname.st
     startAudio: opts => ipcRenderer.invoke('xd:audio-start', { hwnd: opts && opts.hwnd ? String(opts.hwnd) : null }),
     stopAudio: () => ipcRenderer.invoke('xd:audio-stop'),
     onPcm: cb => { onPcm = typeof cb === 'function' ? cb : null; },
-    onAudioEnded: cb => { onEnded = typeof cb === 'function' ? cb : null; }
+    onAudioEnded: cb => { onEnded = typeof cb === 'function' ? cb : null; },
+    onUpdateReady: cb => { onUpdate = typeof cb === 'function' ? cb : null; ipcRenderer.invoke('xd:update-status').then(r => { if (r && onUpdate) onUpdate(); }); },
+    installUpdate: () => ipcRenderer.invoke('xd:update-install')
   });
 }

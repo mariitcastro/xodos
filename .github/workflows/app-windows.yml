@@ -29,9 +29,12 @@ jobs:
         working-directory: transmissor
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        shell: bash
         run: |
+          npm pkg set version=1.1.${{ github.run_number }}
           npm install --no-audit --no-fund
           npx electron-builder --win nsis --x64 --publish never
+          ls dist
 
       - name: Publicar para download
         env:
@@ -39,4 +42,4 @@ jobs:
         shell: bash
         run: |
           gh release delete app-windows --yes --cleanup-tag || true
-          gh release create app-windows transmissor/dist/Xodos-Setup.exe --title "Xodó'S para Windows" --notes "Instalador do app do Xodó'S para Windows. Baixe o Xodos-Setup.exe e abra." --latest
+          gh release create app-windows transmissor/dist/Xodos-Setup.exe transmissor/dist/*.blockmap transmissor/dist/latest.yml --title "Xodó'S para Windows" --notes "Instalador do app do Xodó'S para Windows. Baixe o Xodos-Setup.exe e abra." --latest

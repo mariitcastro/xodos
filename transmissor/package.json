@@ -15,9 +15,37 @@
     "appId": "io.github.mariitcastro.xodos",
     "productName": "Xodos",
     "artifactName": "Xodos-Setup.${ext}",
-    "files": ["main.js", "preload.js", "icon.png"],
-    "extraResources": [{ "from": "native/xodos-audio.exe", "to": "xodos-audio.exe" }],
-    "win": { "target": "nsis", "icon": "icon.png" },
-    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Xodó'S", "uninstallDisplayName": "Xodó'S" }
+    "files": [
+      "main.js",
+      "preload.js",
+      "icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "native/xodos-audio.exe",
+        "to": "xodos-audio.exe"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Xodó'S",
+      "uninstallDisplayName": "Xodó'S"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/mariitcastro/xodos/releases/download/app-windows"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "6.8.12"
   }
 }

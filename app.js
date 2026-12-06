@@ -2908,3 +2908,15 @@ async function checkUpdate() {
 setInterval(checkUpdate, 5 * 60 * 1000);
 setTimeout(checkUpdate, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 2000); });
+
+/* app de Windows: a "casca" do app se atualiza sozinha; quando a nova estiver baixada, oferece reiniciar */
+if (DESKTOP() && typeof window.xodosDesktop.onUpdateReady === 'function') {
+  let shown = false;
+  window.xodosDesktop.onUpdateReady(() => {
+    if (shown) return; shown = true;
+    const bar = el('div', { class: 'update-bar', role: 'status' }, el('span', { text: '✨ Atualização do app pronta' }),
+      el('button', { class: 'btn primary', text: 'Reiniciar', onclick: () => { if (V.room) leaveRoom(true); window.xodosDesktop.installUpdate(); } }),
+      el('button', { class: 'icon-btn', 'aria-label': 'Depois (instala ao fechar o app)', title: 'Depois: instala sozinha quando você fechar o app', onclick: () => bar.remove() }, icon('i-x')));
+    document.body.append(bar);
+  });
+}

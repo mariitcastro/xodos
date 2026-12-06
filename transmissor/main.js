@@ -3,6 +3,7 @@
 const { app, BrowserWindow, session, desktopCapturer, ipcMain, shell, Menu } = require('electron');
 const path = require('path');
 const { spawn } = require('child_process');
+const { autoUpdater } = require('electron-updater');
 
 const SITE = 'https://mariitcastro.github.io/xodos/';
 const ORIGIN = 'https://mariitcastro.github.io';
@@ -91,6 +92,22 @@ ipcMain.handle('xd:audio-start', (e, opts) => {
 });
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-app.whenReady().then(() => { setupPermissions(); createWindow(); });
+// atualização automática da "casca" do app: baixa sozinha em segundo plano e instala ao fechar
+// (ou na hora, se a pessoa clicar em "Reiniciar" no aviso do Xodó'S)
+let updateReady = false;
+function setupUpdates() {
+  if (!app.isPackaged) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('error', err => console.warn('atualização', err && err.message));
+  autoUpdater.on('update-downloaded', () => { updateReady = true; if (win && !win.isDestroyed()) win.webContents.send('xd:update-ready'); });
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  setTimeout(check, 15000);
+  setInterval(check, 4 * 60 * 60 * 1000);
+}
+ipcMain.handle('xd:update-status', e => sender(e) && updateReady);
+ipcMain.handle('xd:update-install', e => { if (sender(e) && updateReady) { stopAudio(); setImmediate(() => autoUpdater.quitAndInstall(true, true)); } return true; });
+
+app.whenReady().then(() => { setupPermissions(); createWindow(); setupUpdates(); });
 app.on('window-all-closed', () => { stopAudio(); app.quit(); });
 app.on('before-quit', stopAudio);
