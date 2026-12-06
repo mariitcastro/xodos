@@ -1176,6 +1176,7 @@ function profileCard(p, opts = {}) {
     el('div', { class: 'pc-body' },
       el('div', { class: 'pc-name' }, el('span', { class: 'pname', text: p.display_name || '—', style: nameStyle(p, p.bot || !p.id ? null : userColor(p.id, st.mode === 'server' && curServer() ? curServer().id : null)) })),
       el('div', { class: 'pc-user' }, el('span', { text: '@' + (p.username || '') }), p.pronouns ? el('span', { class: 'pc-pron', text: p.pronouns }) : null),
+      opts.acts || null,
       p.bio ? section('Sobre mim', el('div', { class: 'pc-bio', text: p.bio })) : null,
       p.created_at ? section('Membro desde', el('div', { class: 'pc-since', text: '🎀 ' + new Date(p.created_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) })) : null,
       ...(opts.extra || [])),
@@ -1185,11 +1186,18 @@ function openProfile(uid) {
   const ap = $('#app'); if (ap) ap.classList.remove('show-members');
   const p = profileOf(uid); if (!p) return;
   let close;
-  const acts = p.bot
-    ? el('button', { class: 'btn primary', text: 'Ler o recado', onclick: () => { close(); setView({ kind: 'kaka', id: 'kaka' }); } })
+  // botões no jeitinho do Discord: logo abaixo do nome, compactos
+  const main = p.bot
+    ? el('button', { class: 'btn primary', onclick: () => { close(); setView({ kind: 'kaka', id: 'kaka' }); } }, icon('i-chat'), 'Ler o recado')
     : uid === st.uid
-    ? el('button', { class: 'btn primary', text: 'Editar perfil', onclick: () => { close(); openSettings(); } })
-    : el('button', { class: 'btn primary', onclick: async () => { close(); startDm(uid); } }, icon('i-chat'), 'Mandar mensagem');
+    ? el('button', { class: 'btn primary', onclick: () => { close(); openSettings(); } }, icon('i-gear'), 'Editar perfil')
+    : el('button', { class: 'btn primary', onclick: async () => { close(); startDm(uid); } }, icon('i-chat'), 'Mensagem');
+  const more = [];
+  if (!p.bot) more.push({ label: 'Copiar nome de usuário', icon: 'i-reply', run: () => copyText('@' + p.username) });
+  if (!p.bot && uid !== st.uid && V.room && st.presence[uid] && st.presence[uid].room === V.room) more.push({ label: 'Volume de ' + p.display_name, icon: 'i-speaker', run: () => { close(); volumeSheet(uid, 'user'); } });
+  const acts = el('div', { class: 'pc-acts2' }, main,
+    !p.bot ? el('button', { class: 'pc-ibtn', title: 'Copiar @' + p.username, 'aria-label': 'Copiar nome de usuário', onclick: () => copyText('@' + p.username) }, el('b', { text: '@' })) : null,
+    more.length > 1 ? el('button', { class: 'pc-ibtn', title: 'Mais opções', 'aria-label': 'Mais opções', onclick: () => actionSheet(p.display_name, more) }, el('b', { text: '⋯' })) : null);
   const sv = st.mode === 'server' ? curServer() : null;
   let rolesBox = null;
   if (sv && !p.bot && serverMembers(sv).some(x => x.id === uid)) {
@@ -1207,7 +1215,7 @@ function openProfile(uid) {
     };
     rolesBox = el('div', { class: 'pc-sec' }); draw();
   }
-  close = modal(p.display_name, profileCard(p, { extra: [rolesBox, el('div', { class: 'pc-acts' }, acts)] }), { bare: true });
+  close = modal(p.display_name, profileCard(p, { acts, extra: [rolesBox] }), { bare: true });
 }
 async function startDm(uid) {
   const { data, error } = await sb.rpc('open_dm', { other: uid });
