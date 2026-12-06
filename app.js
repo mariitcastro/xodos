@@ -427,7 +427,7 @@ async function logout() {
 }
 function fatal(e) { console.error(e); authScreen(el('h2', { text: 'Algo deu errado' }), el('p', { text: String(e && e.message || e) }), el('button', { class: 'btn primary', text: 'Tentar de novo', onclick: () => location.reload() })); }
 
-const ME_COLS = 'id,username,display_name,status,bio,avatar_path,banner_path,role,approved,current_key_id,created_at,welcomed,must_change_password,pronouns,style';
+const ME_COLS = 'id,username,display_name,status,bio,avatar_path,banner_path,role,approved,current_key_id,created_at,welcomed,must_change_password,pronouns,style,medals';
 async function fetchMe() {
   const [{ data: me, error }, { data: keys }] = await Promise.all([sb.from('profiles').select(ME_COLS).eq('id', st.uid).single(), sb.rpc('my_key_material')]);
   return { data: me ? Object.assign(me, keys || {}) : null, error };
@@ -484,7 +484,7 @@ async function boot() {
 
 /* ---------------- dados ---------------- */
 async function loadProfiles() {
-  const { data } = await sb.from('profiles').select('id,username,display_name,status,bio,avatar_path,banner_path,role,approved,current_key_id,created_at,pronouns,style');
+  const { data } = await sb.from('profiles').select('id,username,display_name,status,bio,avatar_path,banner_path,role,approved,current_key_id,created_at,pronouns,style,medals');
   st.profiles = new Map((data || []).map(p => [p.id, p]));
   const me = st.profiles.get(st.uid); if (me) Object.assign(st.me, me);
   await Promise.race([prefetchAvatars(), new Promise(r => setTimeout(r, 1500))]); // não segura a abertura do app se a internet estiver lenta
@@ -593,6 +593,7 @@ function renderRail() {
         serverIconEl(sv), ment ? el('span', { class: 'badge', text: ment > 99 ? '99+' : ment }) : unread ? el('span', { class: 'badge dot-only', text: '' }) : null);
     }),
     el('button', { class: 'rail-btn add', title: 'Criar servidor', 'aria-label': 'Criar servidor', onclick: openCreateServer }, icon('i-plus')),
+    el('button', { class: 'rail-btn game', title: "Jogar I'm Not Extinct 🦖", 'aria-label': "Jogar I'm Not Extinct", onclick: openGame }, el('span', { class: 'game-ico', text: '🦖' })),
     el('div', { class: 'sp' })
   ];
   if (isAdmin()) { const n = pending().length; kids.push(el('button', { class: 'rail-btn', title: 'Administração', 'aria-label': 'Administração', onclick: () => openAdmin() }, icon('i-shield'), n ? el('span', { class: 'badge', text: n }) : null)); }
@@ -1050,6 +1051,36 @@ function addIncoming(m) {
   }
 }
 
+/* ---------------- joguinho: I'm Not Extinct + medalha no perfil ---------------- */
+function medalOf(p) {
+  const d = p && p.medals && p.medals.dino; if (!d || !d.lv) return null;
+  const mm = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  const tip = "I'm Not Extinct · " + (d.n || 1) + (d.n > 1 ? ' partidas' : ' partida') + (d.w ? ' · ' + d.w + (d.w > 1 ? ' vitórias' : ' vitória') : '') + (d.best ? ' · melhor tempo ' + mm(d.best) : '');
+  return d.lv >= 2 ? { lv: 2, label: '🦖 Não Extinto', tip } : { lv: 1, label: '🦕 Sobrevivente', tip };
+}
+function openGame() {
+  if (document.querySelector('.game-ov')) return;
+  const fr = el('iframe', { src: 'jogos/naoextinto.html', title: "I'm Not Extinct", allow: 'fullscreen; autoplay; gamepad' });
+  const close = () => { ov.remove(); removeEventListener('message', onMsg); };
+  const md = medalOf(st.me);
+  const ov = el('div', { class: 'game-ov', role: 'dialog', 'aria-label': "I'm Not Extinct" },
+    el('div', { class: 'game-head' }, el('b', { text: "🦖 I'm Not Extinct" }),
+      el('span', { class: 'game-hint', text: md ? 'Sua medalha: ' + md.label : 'Termine uma partida e ganhe uma medalha no perfil 🏅' }),
+      el('button', { class: 'icon-btn', 'aria-label': 'Fechar o jogo', title: 'Fechar', onclick: close }, icon('i-x'))), fr);
+  const onMsg = e => { if (e.source === fr.contentWindow && e.origin === location.origin && e.data && e.data.xodos === 'jogo' && e.data.ev === 'end') gameReward(e.data).then(() => { const m = medalOf(st.me); if (m) ov.querySelector('.game-hint').textContent = 'Sua medalha: ' + m.label; }); };
+  addEventListener('message', onMsg);
+  document.body.append(ov); fr.focus();
+}
+async function gameReward(r) {
+  const old = (st.me.medals && st.me.medals.dino) || {}, win = !!r.win;
+  const d = { lv: Math.max(old.lv || 0, win ? 2 : 1), n: Math.min((old.n || 0) + 1, 1e6), w: Math.min((old.w || 0) + (win ? 1 : 0), 1e6), best: Math.max(old.best || 0, Math.min(Math.floor(+r.t) || 0, 86400)) };
+  const medals = { ...(st.me.medals || {}), dino: d };
+  try { await updateMe({ medals }); st.profiles.set(st.uid, Object.assign(st.profiles.get(st.uid) || {}, { medals })); }
+  catch (e) { console.warn('medalha', e); return toast('Não consegui salvar sua medalha agora 😢'); }
+  if (!old.lv) { toast("🏅 Você ganhou a medalha 🦕 Sobrevivente! Ela já aparece no seu perfil."); chime([523, 659, 784]); }
+  else if (old.lv < 2 && d.lv === 2) { toast('🏆 Medalha nova: 🦖 Não Extinto! Você venceu uma partida!'); chime([523, 659, 784, 1046]); }
+}
+
 /* GIFs (GIPHY) */
 function gifPicker(anchor, onPick) {
   const old = anchor.querySelector('.gif-pop'); if (old) return old.remove();
@@ -1193,6 +1224,7 @@ function profileCard(p, opts = {}) {
   const badges = [];
   if (p.role === 'admin') badges.push(el('span', { class: 'pc-badge', title: 'Administração do Xodó\'S', text: '♛ Admin' }));
   if (p.bot) badges.push(el('span', { class: 'bot-tag', text: 'BOT' }));
+  const md = medalOf(p); if (md) badges.push(el('span', { class: 'pc-medal lv' + md.lv, title: md.tip, text: md.label }));
   // perfil com cores: o texto fica escuro em cores clarinhas e branco em cores escuras (como no Discord)
   const lum = h => { const n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
   const lightCard = themed && (lum(sty.p) + lum(sty.a)) / 2 > .32;
@@ -1274,6 +1306,11 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 14, date: '06/12/2026', title: "Joguinho I'm Not Extinct 🦖", items: [
+    ['🎮', "Tem um joguinho no Xodó'S! Toque no 🦖 na barra da esquerda pra jogar I'm Not Extinct"],
+    ['🦕', 'Terminou uma partida? Ganha a medalha Sobrevivente no perfil'],
+    ['🏆', 'Venceu uma partida? A medalha vira Não Extinto'],
+    ['🛑', 'Os dinossaurinhos da moldura agora ficam paradinhos']] },
   { id: 13, date: '06/12/2026', title: 'Dinossaurinhos 🦕', items: [
     ['🖼️', 'Moldura nova "Dinossaurinhos" com os desenhinhos de aquarela: pescoçudo, pterossauro, estego e rex'],
     ['✨', 'Efeito do perfil "Dinos" com os dinossaurinhos passeando pelo cartão'],
@@ -2412,7 +2449,7 @@ function subscribeDb() {
       if (n.id === st.uid && !n.approved) return location.reload();
       const cur = st.profiles.get(n.id) || {};
       ['avatar_path', 'banner_path'].forEach(k => { if (cur[k] !== n[k]) urlCache.delete('profiles/' + cur[k]); });
-      st.profiles.set(n.id, Object.assign(cur, { id: n.id, username: n.username, display_name: n.display_name, status: n.status, bio: n.bio, avatar_path: n.avatar_path, banner_path: n.banner_path, role: n.role, approved: n.approved, current_key_id: n.current_key_id, created_at: n.created_at, pronouns: n.pronouns, style: n.style }));
+      st.profiles.set(n.id, Object.assign(cur, { id: n.id, username: n.username, display_name: n.display_name, status: n.status, bio: n.bio, avatar_path: n.avatar_path, banner_path: n.banner_path, role: n.role, approved: n.approved, current_key_id: n.current_key_id, created_at: n.created_at, pronouns: n.pronouns, style: n.style, medals: n.medals }));
       if (n.id === st.uid) Object.assign(st.me, st.profiles.get(n.id));
       renderAll();
     })
