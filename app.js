@@ -1643,7 +1643,9 @@ function syncSnow() {
   else if (!want && cur) cur.remove();
 }
 function themePanel() {
-  const opts = [['light', 'Rosinha 🎀', 'Clarinho, com corações e lacinhos'], ['dark', 'Noite rosa 🌙', 'Escurinho e aconchegante'], ['natal', 'Natalino 🎄', 'Neve, luzinhas e gorrinho do Papai Noel'], ['auto', 'Automático', 'Segue o seu aparelho']];
+  const opts = [['light', 'Rosinha 🎀', 'Clarinho, com corações e lacinhos'], ['dark', 'Noite rosa 🌙', 'Escurinho e aconchegante'],
+    ['aqua', 'Aqua Splash 🌊', 'Água fresquinha, azul e turquesa'], ['oceano', 'Oceano 🐚', 'Fundo do mar à noite'], ['lavanda', 'Lavanda 💜', 'Lilás clarinho e florzinhas'],
+    ['menta', 'Menta 🌿', 'Verdinho calmo, com folhinhas'], ['pordosol', 'Pôr do sol 🌅', 'Laranja, coral e dourado'], ['meianoite', 'Meia-noite 🌌', 'Azul profundo e estrelinhas'], ['natal', 'Natalino 🎄', 'Neve, luzinhas e gorrinho do Papai Noel'], ['auto', 'Automático', 'Segue o seu aparelho']];
   const grid = el('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Tema' });
   const snow = el('input', { type: 'checkbox' }); snow.checked = snowOn();
   snow.onchange = () => { try { localStorage.setItem('xodos-snow', snow.checked ? 'on' : 'off'); } catch {} syncSnow(); };
