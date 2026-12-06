@@ -1284,3 +1284,13 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .av .deco-abelha { top: -18%; right: -16%; transform: rotate(-12deg); }
 .av .deco-mirtilo { bottom: -10%; right: -14%; transform: rotate(10deg); }
 .av .deco-lavanda { bottom: -12%; left: -14%; transform: rotate(-18deg); }
+/* GIFs: janelinha menor, grade de 3 em quadradinhos e só rolagem vertical (as colunas CSS vazavam para o lado) */
+.gif-pop { width: min(340px, calc(100% - 32px)); height: 360px; max-height: 55vh; }
+.gif-grid { columns: auto; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 88px; gap: 6px; overflow-x: hidden; align-content: start; }
+.gif-grid button { margin: 0; height: 100%; padding: 0; }
+.gif-grid img { height: 100%; object-fit: cover; }
+@media (max-width: 760px) {
+  .gif-pop { height: 45dvh; max-height: 380px; width: auto; }
+  .gif-grid { grid-auto-rows: 84px; }
+}
+.gif-grid > p { grid-column: 1 / -1; }
