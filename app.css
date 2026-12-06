@@ -879,3 +879,30 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .kaka-note-head > div { text-align: left; }
 .kaka-note-head small { display: block; }
 .kaka-note-text { margin: 0; padding: 14px 16px; border-radius: 16px; background: var(--raised); border: 1px solid var(--line); font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* modo foco: a pessoa/tela clicada fica grande no meio */
+.focusable { cursor: pointer; }
+.tile { position: relative; }
+.tile-vol { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; padding: 0; background: var(--raised); opacity: .75; }
+.tile-vol svg { width: 16px; height: 16px; }
+.tile:hover .tile-vol, .tile-vol:focus-visible { opacity: 1; }
+.room.focus-mode { overflow: hidden; }
+.focus-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.spotlight { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.spotlight > .screen.focused { width: 100%; height: 100%; aspect-ratio: auto; }
+.spotlight > .tile.focused { width: 100%; height: 100%; justify-content: center; gap: 14px; background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--accent, #ff3e96) 16%, var(--panel)), var(--panel) 70%); }
+.spotlight > .tile.focused .av { --s: clamp(96px, 22vmin, 180px); }
+.spotlight > .tile.focused b { font-size: 22px; }
+.spotlight > .tile.focused.has-cam { padding: 10px; }
+.spotlight > .tile.focused .cam-box { flex: 1; min-height: 0; width: auto; max-width: 100%; height: 100%; aspect-ratio: 4 / 3; }
+.spotlight > .tile.focused .cam-box video { width: 100%; height: 100%; object-fit: cover; }
+.spotlight > .tile.focused .tile-vol { top: 12px; right: 56px; width: 36px; height: 36px; }
+.focus-close { position: absolute; top: 10px; right: 10px; z-index: 3; background: rgba(0,0,0,.55); color: #fff; }
+.spotlight > .screen.focused ~ .focus-close { top: 8px; left: 50%; right: auto; transform: translateX(-50%); }
+.focus-strip { flex: none; display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 6px; justify-content: safe center; }
+.focus-strip > .tile { flex: none; width: 128px; padding: 10px 8px; gap: 6px; }
+.focus-strip > .tile .av { --s: 48px; }
+.focus-strip > .tile.has-cam { padding: 6px 6px 8px; }
+.focus-strip > .screen { flex: none; width: 200px; height: 112px; aspect-ratio: auto; }
+.focus-strip > .screen > :not(video):not(.tag) { display: none; }
+@media (max-width: 640px) { .focus-strip > .tile { width: 104px; } .focus-strip > .screen { width: 160px; height: 90px; } }

@@ -2230,6 +2230,11 @@ const viewersOf = uid => Object.entries(st.presence).filter(([u, p]) => u !== ui
 
 /* ---------------- salas de voz e tela ---------------- */
 function openRoom(id) { setView({ kind: 'room', id }); }
+function toggleFocus(key) {
+  V.focus = key && !(V.focus && V.focus.key === key) ? { key, room: st.view && st.view.id } : null;
+  if (st.view && st.view.kind === 'room') renderRoom();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && V.focus && !document.querySelector('.sheet, .modal, dialog[open]') && st.view && st.view.kind === 'room') toggleFocus(null); });
 function renderRoom() {
   const main = $('#main'), c = st.channels.find(x => x.id === st.view.id);
   if (!c) return setView(firstChannel());
@@ -2252,6 +2257,8 @@ function renderRoom() {
     if (uid) { const u = volOf('stream', uid);
       box.append(el('button', { class: 'screen-vol', 'aria-label': 'Volume da transmissão', title: 'Volume da transmissão', onclick: () => volumeSheet(uid, 'stream') },
         icon(u.mute ? 'i-mute' : 'i-speaker'), el('span', { text: u.mute ? 'Silenciado' : Math.round(u.v * 100) + '%' }))); }
+    const fk = 's:' + (uid || st.uid); box.dataset.focus = fk; box.classList.add('focusable');
+    box.addEventListener('click', e => { if (e.target === box || e.target === v) toggleFocus(fk); });
     box.append(el('button', { class: 'icon-btn full', 'aria-label': 'Tela cheia', onclick: () => { if (box.requestFullscreen && document.fullscreenEnabled) box.requestFullscreen().catch(() => v.webkitEnterFullscreen && v.webkitEnterFullscreen()); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); } }, icon('i-full')));
     screens.append(box);
   };
@@ -2262,15 +2269,29 @@ function renderRoom() {
     el('button', { class: 'closed-pill', title: 'Assistir a tela de ' + nameOf(uid), onclick: () => openScreenView(uid) },
       avatarEl(st.profiles.get(uid), 26), el('span', { class: 'cp-name', text: nameOf(uid) }), el('span', { class: 'live', text: 'AO VIVO' }),
       el('span', { class: 'cp-go' }, icon('i-screen'), 'Assistir')))) : null;
+  // modo foco: quem (ou qual tela) você clicou fica grande no meio; o resto vira uma fileirinha embaixo
+  if (V.focus && !(V.focus.room === c.id && (V.focus.key[0] === 'u' ? people.some(([u]) => 'u:' + u === V.focus.key) : screens.querySelector('[data-focus="' + V.focus.key + '"]')))) V.focus = null;
+  const fkey = V.focus ? V.focus.key : null;
   const tiles = el('div', { class: 'tiles' }, people.map(([uid, p]) => {
-    const other = here && uid !== st.uid;
+    const other = here && uid !== st.uid, fk = 'u:' + uid, big = fkey === fk;
     const camStream = here ? (uid === st.uid ? V.cam : V.cams.get(uid)) : null;
     const camEl = camStream ? camVideo(uid, camStream) : null; if (camEl) camEl.classList.toggle('mirror', uid === st.uid && V.camFacing === 'user');
-    return el(other ? 'button' : 'div', { class: 'tile' + (other ? ' clickable' : '') + (camEl ? ' has-cam' : ''), 'data-speak-tile': uid, title: other ? 'Mudar o volume de ' + nameOf(uid) : null, onclick: other ? () => volumeSheet(uid, 'user') : null },
-      camEl ? el('div', { class: 'cam-box' }, camEl) : avatarEl(st.profiles.get(uid), 64, { speak: true }), el('b', {}, nameNode(st.profiles.get(uid), nameOf(uid))),
+    return el('div', { class: 'tile clickable focusable' + (camEl ? ' has-cam' : ''), role: 'button', tabindex: '0', 'data-speak-tile': uid, 'data-focus': fk,
+        title: big ? 'Voltar para todo mundo' : 'Ver ' + nameOf(uid) + ' em destaque',
+        onclick: e => { if (!e.target.closest('.tile-vol')) toggleFocus(fk); }, onkeydown: e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); toggleFocus(fk); } } },
+      camEl ? el('div', { class: 'cam-box' }, camEl) : avatarEl(st.profiles.get(uid), big ? 160 : 64, { speak: true }), el('b', {}, nameNode(st.profiles.get(uid), nameOf(uid))),
       el('div', { class: 'flags' }, p.sharing ? el('span', { class: 'live', text: 'AO VIVO' }) : null, p.cam ? el('span', { class: 'cam-flag', title: 'Câmera ligada', text: '📷' }) : null, p.deaf ? icon('i-head-off') : p.muted ? icon('i-mic-off') : null, other ? volBadge('user', uid) : null),
-      other ? el('small', { class: 'tile-hint', text: 'Toque para o volume' }) : null);
+      other ? el('button', { class: 'icon-btn tile-vol', 'aria-label': 'Volume de ' + nameOf(uid), title: 'Volume de ' + nameOf(uid), onclick: () => volumeSheet(uid, 'user') }, icon(volOf('user', uid).mute ? 'i-mute' : 'i-speaker')) : null);
   }));
+  let focusView = null;
+  if (fkey) {
+    const pick = (fkey[0] === 'u' ? tiles : screens).querySelector('[data-focus="' + fkey + '"]');
+    const strip = el('div', { class: 'focus-strip' }, ...[...screens.children, ...tiles.children].filter(n => n !== pick));
+    pick.classList.add('focused');
+    focusView = el('div', { class: 'focus-view' },
+      el('div', { class: 'spotlight' }, pick, el('button', { class: 'icon-btn focus-close', 'aria-label': 'Voltar para todo mundo', title: 'Voltar para todo mundo (Esc)', onclick: () => toggleFocus(null) }, icon('i-x'))),
+      strip.childElementCount ? strip : null);
+  }
   const bar = here
     ? el('div', { class: 'room-bar' },
         (V.cfg || voiceCfg()).ptt ? el('button', { class: 'btn ptt-btn' + (V.pttDown ? ' on' : ''), 'aria-label': 'Segure para falar', onpointerdown: e => { e.preventDefault(); setPtt(true); }, onpointerup: () => setPtt(false), onpointerleave: () => setPtt(false), onpointercancel: () => setPtt(false), oncontextmenu: e => e.preventDefault() }, icon('i-mic'), lbl(V.pttDown ? 'Falando…' : 'Segure para falar')) : null,
@@ -2287,8 +2308,8 @@ function renderRoom() {
         el('button', { class: 'btn chat-toggle' + (V.chatOpen ? ' on' : ''), 'aria-label': 'Chat da sala', onclick: () => toggleRoomChat() }, icon('i-chat'), lbl('Chat'), el('span', { class: 'cbadge', hidden: !V.chatUnread, text: V.chatUnread })));
   const topic = here ? 'Use fone de ouvido para não fazer eco.' : people.length ? people.length + ' na sala' : 'A sala está vazia';
   const stage = el('div', { class: 'room-stage' },
-    el('div', { class: 'room' }, screens.childElementCount ? screens : null, closedRow,
-      people.length ? tiles : el('div', { class: 'empty' }, el('b', { text: 'Sala vazia' }), 'Entre e chame o pessoal.'),
+    el('div', { class: 'room' + (focusView ? ' focus-mode' : '') }, focusView, !focusView && screens.childElementCount ? screens : null, closedRow,
+      focusView ? null : people.length ? tiles : el('div', { class: 'empty' }, el('b', { text: 'Sala vazia' }), 'Entre e chame o pessoal.'),
       here ? el('p', { class: 'muted', style: 'text-align:center;font-size:13px;margin:0', text: DESKTOP() ? 'Som do jogo: em Compartilhar tela, escolha a janela do jogo — vai só o som dele, ninguém se ouve ✨' : 'Som do jogo: compartilhe a JANELA do jogo com "Compartilhar áudio" marcado — vai só o som dele, sem eco da call (Chrome ou Edge no Windows).' }) : null),
     bar);
   const lay = main.querySelector('.room-layout');
@@ -2415,7 +2436,7 @@ async function joinRoomNow(id) {
   track(); chime([440, 660]); renderVoicePanel(); openRoom(id);
 }
 function leaveRoom(quiet) {
-  hiddenScreens.clear();
+  hiddenScreens.clear(); V.focus = null;
   for (const key of [...V.calls.keys()]) closeVCall(key);
   for (const uid of [...V.screenAudio.keys()]) cleanupScreenAudio(uid);
   for (const uid of [...V.screenVideos.keys()]) dropScreenVideo(uid);
