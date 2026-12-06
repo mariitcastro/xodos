@@ -154,11 +154,12 @@ const FONTS = {
 const DECOS = { '': { label: 'Nenhuma', e: '' }, laco: { label: 'Laço', e: '🎀' }, coracoes: { label: 'Corações', e: '💗' }, brilhos: { label: 'Brilhos', e: '✨' }, coroa: { label: 'Coroa', e: '👑' }, flores: { label: 'Flores', e: '🌸' }, estrela: { label: 'Estrela', e: '⭐' },
   borboleta: { label: 'Borboleta', e: '🦋' }, tulipa: { label: 'Tulipa', e: '🌷' }, sol: { label: 'Sol', e: '☀️' }, hibisco: { label: 'Hibisco', e: '🌺' },
   folha: { label: 'Folhinha', e: '🍂' }, abobora: { label: 'Abóbora', e: '🎃' }, floco: { label: 'Floco de neve', e: '❄️' }, boneco: { label: 'Boneco de neve', e: '⛄' },
-  abelha: { label: 'Abelhinha', e: '🐝' }, mirtilo: { label: 'Mirtilo', e: '🫐' }, lavanda: { label: 'Lavanda', e: '🪻' } };
+  abelha: { label: 'Abelhinha', e: '🐝' }, mirtilo: { label: 'Mirtilo', e: '🫐' }, lavanda: { label: 'Lavanda', e: '🪻' },
+  dino: { label: 'Dino pescoçudo', e: '🦕' }, rex: { label: 'Rex', e: '🦖' }, ovo: { label: 'Ovinho', e: '🥚' } };
 const FRAMES = { '': { label: 'Nenhuma' }, neon: { label: 'Neon' }, rgb: { label: 'RGB gamer' }, arcoiris: { label: 'Arco-íris' }, coracoes: { label: 'Corações' }, flores: { label: 'Florzinhas' },
-  estrelas: { label: 'Estrelas' }, bolhas: { label: 'Oceano' }, neve: { label: 'Neve' }, bengala: { label: 'Natal' }, primavera: { label: 'Primavera' }, verao: { label: 'Verão' }, outono: { label: 'Outono' }, inverno: { label: 'Inverno', head: 1 }, gatinho: { label: 'Gatinho', head: 1 }, anjo: { label: 'Anjinho', head: 1 }, diabinho: { label: 'Diabinho', head: 1 }, lavanda: { label: 'Lavanda & Mirtilo' } };
+  estrelas: { label: 'Estrelas' }, bolhas: { label: 'Oceano' }, neve: { label: 'Neve' }, bengala: { label: 'Natal' }, primavera: { label: 'Primavera' }, verao: { label: 'Verão' }, outono: { label: 'Outono' }, inverno: { label: 'Inverno', head: 1 }, gatinho: { label: 'Gatinho', head: 1 }, anjo: { label: 'Anjinho', head: 1 }, diabinho: { label: 'Diabinho', head: 1 }, lavanda: { label: 'Lavanda & Mirtilo' }, dino: { label: 'Dinossaurinhos' } };
 const EFFECTS = { '': { label: 'Nenhum', e: '∅' }, neve: { label: 'Neve', e: '❄️', m: 'fall' }, coracoes: { label: 'Corações', e: '💗', m: 'rise' }, brilhos: { label: 'Brilhos', e: '✨', m: 'twinkle' },
-  petalas: { label: 'Pétalas', e: '🌸', m: 'fall' }, primavera: { label: 'Primavera', e: '🦋', m: 'fall' }, verao: { label: 'Verão', e: '☀️', m: 'twinkle' }, outono: { label: 'Outono', e: '🍂', m: 'fall' }, inverno: { label: 'Inverno', e: '❄️', m: 'fall' }, bolhas: { label: 'Bolhas', e: '🫧', m: 'rise' }, estrelas: { label: 'Estrelas', e: '⭐', m: 'twinkle' }, lavanda: { label: 'Lavanda', e: '🪻', m: 'twinkle' } };
+  petalas: { label: 'Pétalas', e: '🌸', m: 'fall' }, primavera: { label: 'Primavera', e: '🦋', m: 'fall' }, verao: { label: 'Verão', e: '☀️', m: 'twinkle' }, outono: { label: 'Outono', e: '🍂', m: 'fall' }, inverno: { label: 'Inverno', e: '❄️', m: 'fall' }, bolhas: { label: 'Bolhas', e: '🫧', m: 'rise' }, estrelas: { label: 'Estrelas', e: '⭐', m: 'twinkle' }, lavanda: { label: 'Lavanda', e: '🪻', m: 'twinkle' }, dino: { label: 'Dinos', e: '🦕', m: 'twinkle' } };
 const fxLayer = k => EFFECTS[k] && k ? el('div', { class: 'pc-fx fx-' + k + ' ' + EFFECTS[k].m, 'aria-hidden': 'true' }, el('i', { class: 'l1' }), el('i', { class: 'l2' })) : null;
 const DECO_SEASON = { borboleta: 'Primavera', tulipa: 'Primavera', sol: 'Verão', hibisco: 'Verão', folha: 'Outono', abobora: 'Outono', floco: 'Inverno', boneco: 'Inverno' };
 const PALETTES = [['#FF3E96', '#FF83FA'], ['#FFB3D1', '#FFE3F0'], ['#EE6AA7', '#B865F0'], ['#FF9EC4', '#FFD86B'], ['#C084FC', '#7DD3FC'], ['#FF7A9A', '#FFC2A8'], ['#F472B6', '#FDE68A'], ['#6EE7B7', '#F9A8D4']];
@@ -1272,6 +1273,10 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 13, date: '06/12/2026', title: 'Dinossaurinhos 🦕', items: [
+    ['🖼️', 'Moldura nova "Dinossaurinhos": um pescoçudo, um estegossauro, um rexzinho e ovinhos'],
+    ['✨', 'Efeito do perfil "Dinos" com folhinhas, ovinhos e dinos passeando'],
+    ['🎀', 'Decoração da foto: dino pescoçudo 🦕, rex 🦖 e ovinho 🥚']] },
   { id: 12, date: '06/12/2026', title: 'Atalho Alt+R ⌨️', items: [
     ['🔄', 'Aperte Alt+R para recarregar o Xodó\'S, igual no Discord'],
     ['🎙️', 'Se você estava numa sala de voz, ele volta pra sala sozinho depois de recarregar']] },
