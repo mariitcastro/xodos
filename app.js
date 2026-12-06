@@ -2730,3 +2730,26 @@ async function startApp() {
 }
 window.addEventListener('beforeunload', () => { if (V.peer) try { V.peer.destroy(); } catch {} });
 boot().catch(fatal);
+
+/* ---------------- atualização automática ----------------
+   O app instalado costuma ficar aberto por dias e continuaria com a versão velha.
+   De tempos em tempos ele confere se saiu versão nova: fora de call, atualiza sozinho; em call, pergunta. */
+const MY_VER = (() => { try { return new URL(document.currentScript.src).searchParams.get('v'); } catch { return null; } })();
+let updAsked = false;
+async function checkUpdate() {
+  if (!MY_VER || updAsked || !navigator.onLine) return;
+  try {
+    const html = await (await fetch('./?u=' + Date.now(), { cache: 'no-store' })).text();
+    const m = html.match(/app\.js\?v=([0-9a-f]+)/); if (!m || m[1] === MY_VER) return;
+    const busy = V.room || V.screen || [...document.querySelectorAll('textarea, input[type="text"]')].some(x => x.value && x.value.trim());
+    if (!busy) return location.reload();
+    updAsked = true;
+    const bar = el('div', { class: 'update-bar', role: 'status' }, el('span', { text: '✨ Saiu uma versão nova do Xodó\'S' }),
+      el('button', { class: 'btn primary', text: 'Atualizar', onclick: () => { if (V.room) leaveRoom(true); location.reload(); } }),
+      el('button', { class: 'icon-btn', 'aria-label': 'Depois', onclick: () => bar.remove() }, icon('i-x')));
+    document.body.append(bar);
+  } catch {}
+}
+setInterval(checkUpdate, 5 * 60 * 1000);
+setTimeout(checkUpdate, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 2000); });
