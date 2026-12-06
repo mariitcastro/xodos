@@ -590,13 +590,35 @@ function renderSide() {
   const chans = serverChannels(sv.id);
   const text = chans.filter(c => c.kind === 'text'), voice = chans.filter(c => c.kind === 'voice');
   const addBtn = kind => (canManage(sv) || canModerate(sv)) ? el('button', { class: 'icon-btn', title: 'Criar canal', 'aria-label': 'Criar canal', onclick: () => openChannelCreate(sv, kind) }, icon('i-plus')) : null;
-  const kids = [el('div', { class: 'cat' }, el('span', { text: 'Canais de texto' }), addBtn('text'))];
+  // trocar canais/salas de lugar: arrastando (computador) ou no modo "Organizar" com setinhas (celular)
+  const canOrder = canManage(sv), ordering = canOrder && st.ordering === sv.id;
+  const orderBtn = canOrder && chans.length > 1 ? el('button', { class: 'icon-btn order-btn' + (ordering ? ' on' : ''), title: ordering ? 'Pronto' : 'Trocar canais e salas de lugar', 'aria-label': ordering ? 'Terminar de organizar' : 'Organizar canais e salas', onclick: () => { st.ordering = ordering ? null : sv.id; renderSide(); } }, ordering ? '✓' : '⇅') : null;
+  const chanEl = (c, list, ico, attrs, ...extra) => {
+    const i = list.indexOf(c);
+    if (ordering) return el('div', { class: 'chan ordering' }, icon(ico), el('span', { class: 'n', text: c.name }),
+      el('button', { class: 'ord', 'aria-label': 'Subir ' + c.name, disabled: i === 0, onclick: () => moveChannel(sv, c, i - 1) }, '▲'),
+      el('button', { class: 'ord', 'aria-label': 'Descer ' + c.name, disabled: i === list.length - 1, onclick: () => moveChannel(sv, c, i + 1) }, '▼'));
+    const b = el('button', attrs, icon(ico), el('span', { class: 'n', text: c.name }), ...extra);
+    if (canOrder) {
+      b.draggable = true; b.dataset.chan = c.id;
+      b.addEventListener('dragstart', e => { st.dragChan = c.id; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', c.name); } catch {} b.classList.add('dragging'); });
+      b.addEventListener('dragend', () => { st.dragChan = null; b.classList.remove('dragging'); list.forEach(x => { const n = document.querySelector('[data-chan="' + x.id + '"]'); if (n) n.classList.remove('drop-before', 'drop-after'); }); });
+      const after = e => { const r = b.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
+      b.addEventListener('dragover', e => { const d = list.find(x => x.id === st.dragChan); if (!d || d.id === c.id) return; e.preventDefault(); const a = after(e); b.classList.toggle('drop-after', a); b.classList.toggle('drop-before', !a); });
+      b.addEventListener('dragleave', () => b.classList.remove('drop-before', 'drop-after'));
+      b.addEventListener('drop', e => { const d = list.find(x => x.id === st.dragChan); b.classList.remove('drop-before', 'drop-after'); if (!d || d.id === c.id) return; e.preventDefault();
+        const rest = list.filter(x => x !== d); let to = rest.indexOf(c) + (after(e) ? 1 : 0); moveChannel(sv, d, to); });
+    }
+    return b;
+  };
+  const kids = [el('div', { class: 'cat' }, el('span', { text: 'Canais de texto' }), el('span', { class: 'cat-btns' }, orderBtn, addBtn('text')))];
+  if (ordering) kids.push(el('p', { class: 'order-hint', text: 'Use as setinhas para trocar de lugar. No computador dá para arrastar também 😉' }));
   for (const c of text) { const k = 'c:' + c.id;
     const mc = st.mentions.get(k) || 0;
-    kids.push(el('button', { class: 'chan' + (vkey(st.view) === k ? ' active' : '') + (st.unread.has(k) && !mc ? ' unread' : ''), onclick: () => setView({ kind: 'channel', id: c.id }) }, icon('i-hash'), el('span', { class: 'n', text: c.name }), mc ? el('span', { class: 'mention-count', text: mc }) : null)); }
+    kids.push(chanEl(c, text, 'i-hash', { class: 'chan' + (vkey(st.view) === k ? ' active' : '') + (st.unread.has(k) && !mc ? ' unread' : ''), onclick: () => setView({ kind: 'channel', id: c.id }) }, mc ? el('span', { class: 'mention-count', text: mc }) : null)); }
   kids.push(el('div', { class: 'cat' }, el('span', { text: 'Salas de voz' }), addBtn('voice')));
   for (const c of voice) {
-    kids.push(el('button', { class: 'chan' + (st.view && st.view.kind === 'room' && st.view.id === c.id ? ' active' : '') + (st.unread.has('c:' + c.id) ? ' unread' : ''), onclick: () => openRoom(c.id) }, icon('i-speaker'), el('span', { class: 'n', text: c.name })));
+    kids.push(chanEl(c, voice, 'i-speaker', { class: 'chan' + (st.view && st.view.kind === 'room' && st.view.id === c.id ? ' active' : '') + (st.unread.has('c:' + c.id) ? ' unread' : ''), onclick: () => openRoom(c.id) }));
     const inRoom = Object.entries(st.presence).filter(([, p]) => p.room === c.id);
     if (inRoom.length) kids.push(el('div', { class: 'vu-list' }, inRoom.map(([uid, p]) => el(V.room === c.id && uid !== st.uid ? 'button' : 'div', { class: 'vu', onclick: V.room === c.id && uid !== st.uid ? () => volumeSheet(uid, 'user') : null, title: V.room === c.id && uid !== st.uid ? 'Volume de ' + nameOf(uid) : null },
       avatarEl(st.profiles.get(uid), 22, { speak: true }), el('span', { class: 'n', text: nameOf(uid) }),
@@ -605,6 +627,19 @@ function renderSide() {
   }
   if (!chans.length) kids.push(el('p', { class: 'muted', style: 'padding:8px;font-size:13px', text: 'Nenhum canal ainda.' }));
   list.replaceChildren(...kids);
+}
+async function moveChannel(sv, ch, to) {
+  const all = serverChannels(sv.id), list = all.filter(x => x.kind === ch.kind).filter(x => x !== ch);
+  to = Math.max(0, Math.min(list.length, to)); list.splice(to, 0, ch);
+  const order = [...all.filter(x => x.kind === 'text' && ch.kind !== 'text'), ...(ch.kind === 'text' ? list : []), ...(ch.kind === 'voice' ? list : []), ...all.filter(x => x.kind === 'voice' && ch.kind !== 'voice'), ...all.filter(x => x.kind !== 'text' && x.kind !== 'voice')];
+  const changed = order.map((x, i) => [x, i]).filter(([x, i]) => x.position !== i);
+  if (!changed.length) return;
+  const old = new Map(changed.map(([x]) => [x.id, x.position]));
+  changed.forEach(([x, i]) => { x.position = i; });
+  const sortCh = () => st.channels.sort((a, b) => (a.position - b.position) || String(a.created_at).localeCompare(String(b.created_at)));
+  sortCh(); renderSide();
+  const res = await Promise.all(changed.map(([x, i]) => sb.from('channels').update({ position: i }).eq('id', x.id)));
+  if (res.some(r => r.error)) { changed.forEach(([x]) => { x.position = old.get(x.id); }); sortCh(); renderSide(); toast('Não deu para trocar de lugar. Só quem administra o servidor pode.'); }
 }
 function renderVoicePanel() {
   const box = $('#voicePanel');

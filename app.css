@@ -906,3 +906,16 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .focus-strip > .screen { flex: none; width: 200px; height: 112px; aspect-ratio: auto; }
 .focus-strip > .screen > :not(video):not(.tag) { display: none; }
 @media (max-width: 640px) { .focus-strip > .tile { width: 104px; } .focus-strip > .screen { width: 160px; height: 90px; } }
+
+/* trocar canais e salas de lugar */
+.cat-btns { display: inline-flex; gap: 4px; align-items: center; }
+.order-btn { font-size: 14px; font-weight: 800; line-height: 1; }
+.order-btn.on { background: var(--grad); color: #fff; }
+.order-hint { margin: 0 8px 6px; padding: 8px 10px; border-radius: 10px; background: var(--raised); color: var(--muted); font-size: 12px; }
+.chan.ordering { cursor: default; border: 1px dashed var(--line); }
+.chan.ordering .ord { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 0; background: var(--raised); color: inherit; font-size: 11px; cursor: pointer; display: grid; place-items: center; }
+.chan.ordering .ord:hover:not(:disabled) { background: var(--grad); color: #fff; }
+.chan.ordering .ord:disabled { opacity: .3; cursor: default; }
+.chan[draggable="true"].dragging { opacity: .45; }
+.chan.drop-before { box-shadow: inset 0 3px 0 var(--accent, #ff3e96); }
+.chan.drop-after { box-shadow: inset 0 -3px 0 var(--accent, #ff3e96); }
