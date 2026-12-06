@@ -1391,6 +1391,9 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 16, date: '07/12/2026', title: 'Zoom na foto 🔍', items: [
+    ['🔍', 'Ao trocar a foto de perfil, dá pra dar zoom e arrastar pra escolher a parte que aparece'],
+    ['🖼️', 'Também tem o botão "Ajustar zoom" pra arrumar a foto que você já usa']] },
   { id: 15, date: '07/12/2026', title: 'Música no perfil 🎵', items: [
     ['🎶', 'Agora dá pra colocar uma música no seu perfil: ela toca baixinho quando alguém abre o seu cartão'],
     ['⏱️', 'Dá pra escolher em que parte a música começa (o refrão, por exemplo)'],
@@ -1540,7 +1543,10 @@ function profileEditor() {
         el('div', { class: 'fx-box', style: st_.p && st_.a ? `background:linear-gradient(135deg,${st_.p},${st_.a})` : null }, k ? fxLayer(k) : el('span', { text: '∅' })), el('small', { text: f.e + ' ' + f.label })))));
   };
   const inp = (key, max, ta) => { const i = el(ta ? 'textarea' : 'input', { class: 'input', value: draft[key] || '', maxlength: String(max), rows: ta ? '3' : null }); i.oninput = () => { draft[key] = i.value; refresh(); }; return i; };
-  const pick = kind => { const f = el('input', { type: 'file', accept: IMG_TYPES.join(',') }); f.onchange = () => { const x = f.files[0]; if (x && checkImage(x, 8)) { files[kind] = x; refresh(); } }; f.click(); };
+  let avatarOrig = null;
+  const cropAvatar = async x => { const out = await photoCropper(x); if (out) { files.avatar = out; refresh(); } };
+  const pick = kind => { const f = el('input', { type: 'file', accept: IMG_TYPES.join(',') }); f.onchange = () => { const x = f.files[0]; if (!x || !checkImage(x, 8)) return;
+    if (kind === 'avatar' && x.type !== 'image/gif') { avatarOrig = x; cropAvatar(x); } else { if (kind === 'avatar') avatarOrig = null; files[kind] = x; refresh(); } }; f.click(); };
   // 🎵 música do perfil (fica fora do "custom" para os campos não perderem o foco enquanto digita)
   const songBox = el('div', { class: 'field song-box', style: 'gap:10px' });
   let testA = null, testYt = null, songMode = null;
@@ -1646,12 +1652,49 @@ function profileEditor() {
   return el('div', { class: 'pe-grid' }, el('aside', { class: 'pe-preview' }, el('div', { class: 'label', text: 'Prévia' }), preview), el('div', { class: 'field pe-form', style: 'gap:14px' },
     el('div', { class: 'upload-row' },
       el('button', { class: 'btn small', text: 'Trocar foto', onclick: () => pick('avatar') }),
-      el('button', { class: 'btn small ghost', text: 'Tirar foto', onclick: () => { files.avatar = null; draft.avatar_path = null; refresh(); } }),
+      el('button', { class: 'btn small ghost', text: '🔍 Ajustar zoom', onclick: async () => { if (avatarOrig) return cropAvatar(avatarOrig); if (!draft.avatar_path) return toast('Escolha uma foto primeiro 😊'); const u = await signedUrl('profiles', draft.avatar_path); if (!u) return; try { const bl = await (await fetch(u)).blob(); if (bl.type === 'image/gif') return toast('GIF animado não dá pra cortar sem perder a animação 😢'); avatarOrig = new File([bl], 'foto', { type: bl.type || 'image/png' }); cropAvatar(avatarOrig); } catch { toast('Não consegui abrir a foto agora.'); } } }),
+      el('button', { class: 'btn small ghost', text: 'Tirar foto', onclick: () => { files.avatar = null; avatarOrig = null; draft.avatar_path = null; refresh(); } }),
       el('button', { class: 'btn small', text: 'Trocar banner', onclick: () => pick('banner') }),
       el('button', { class: 'btn small ghost', text: 'Tirar banner', onclick: () => { files.banner = null; draft.banner_path = null; refresh(); } })),
     el('p', { class: 'muted', style: 'margin:0;font-size:13px', text: 'Foto e banner aceitam GIF animado (até 8 MB).' }),
     field('Nome de exibição', inp('display_name', 32)), field('Nome de usuário', inp('username', 24)),
     field('Pronomes', inp('pronouns', 40)), field('Status', inp('status', 80)), field('Sobre mim', inp('bio', 300, true)), songBox, custom, err, save));
+}
+// zoom e posição da foto de perfil: arrasta para mover, controle (ou rodinha do mouse / pinça) para aproximar
+function photoCropper(file) {
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file), img = new Image(), S = 280;
+    const cv = el('canvas', { class: 'crop-cv', width: String(S * 2), height: String(S * 2), 'aria-label': 'Arraste para posicionar a foto' }), g = cv.getContext('2d');
+    const zoom = el('input', { type: 'range', min: '1', max: '4', step: '0.01', value: '1', 'aria-label': 'Zoom', class: 'crop-zoom' });
+    let z = 1, x = 0, y = 0, base = 1, done = false; // x,y = deslocamento do centro (px da imagem)
+    const clamp = () => { const half = S / 2 / (base * z); const mx = Math.max(0, img.width / 2 - half), my = Math.max(0, img.height / 2 - half); x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)); };
+    const draw = (ctx, size) => { const k = size / S, sc = base * z * k; ctx.clearRect(0, 0, size, size); ctx.save(); ctx.translate(size / 2, size / 2); ctx.scale(sc, sc); ctx.translate(-img.width / 2 - x, -img.height / 2 - y); ctx.drawImage(img, 0, 0); ctx.restore(); };
+    const paint = () => { clamp(); draw(g, S * 2); };
+    const setZ = (nz, cx = 0, cy = 0) => { nz = Math.max(1, Math.min(4, nz)); const s0 = base * z, s1 = base * nz; x += cx / s0 - cx / s1; y += cy / s0 - cy / s1; z = nz; zoom.value = String(z); paint(); };
+    zoom.oninput = () => setZ(+zoom.value);
+    const pts = new Map(); let pinch = 0;
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); });
+    cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; const [px, py] = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2) { const [[ax, ay], [bx, by]] = [...pts.values()], d = Math.hypot(ax - bx, ay - by); if (pinch) setZ(z * d / pinch); pinch = d; return; }
+      const r = cv.getBoundingClientRect(), k = S / r.width; x -= (e.clientX - px) * k / (base * z); y -= (e.clientY - py) * k / (base * z); paint(); });
+    const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(), k = S / r.width; setZ(z * (e.deltaY < 0 ? 1.08 : 1 / 1.08), (e.clientX - r.left - r.width / 2) * k, (e.clientY - r.top - r.height / 2) * k); }, { passive: false });
+    const finish = out => { if (done) return; done = true; URL.revokeObjectURL(url); close(); resolve(out); };
+    const ok = el('button', { class: 'btn primary', text: 'Usar esta foto', onclick: () => {
+      const o = el('canvas', { width: '512', height: '512' }); draw(o.getContext('2d'), 512);
+      const save = b => finish(b ? new File([b], 'foto.' + (b.type === 'image/webp' ? 'webp' : 'png'), { type: b.type }) : null);
+      o.toBlob(b => b && b.type === 'image/webp' ? save(b) : o.toBlob(save, 'image/png'), 'image/webp', .9); } });
+    const body = el('div', { class: 'crop-box' },
+      el('div', { class: 'crop-stage' }, cv, el('div', { class: 'crop-ring', 'aria-hidden': 'true' })),
+      el('div', { class: 'crop-row' }, el('span', { text: '➖' }), zoom, el('span', { text: '➕' })),
+      el('p', { class: 'muted', style: 'margin:0;font-size:12px;text-align:center', text: 'Arraste a foto para posicionar. Use o controle, a rodinha do mouse ou dois dedos para dar zoom.' }),
+      el('div', { class: 'crop-acts' }, el('button', { class: 'btn ghost', text: 'Cancelar', onclick: () => finish(null) }), ok));
+    const close = modal('Ajustar foto', body, { onClose: () => finish(null) });
+    img.onload = () => { base = S / Math.min(img.width, img.height); paint(); };
+    img.onerror = () => { toast('Não consegui abrir essa imagem.'); finish(null); };
+    img.src = url;
+  });
 }
 function accountPanel() {
   const cur = el('input', { class: 'input', type: 'password', autocomplete: 'current-password' });
