@@ -1238,10 +1238,58 @@ function pickDmPerson() {
 function openSettings(tab = 'perfil') {
   const body = el('div', { class: 'field', style: 'gap:16px' });
   const tabs = el('div', { class: 'tabs' });
-  const show = t => { tabs.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.t === t)); if (body.firstChild && body.firstChild._cleanup) body.firstChild._cleanup(); body.replaceChildren(t === 'perfil' ? profileEditor() : t === 'aparencia' ? themePanel() : t === 'voz' ? voicePanel() : accountPanel()); };
-  tabs.append(el('button', { 'data-t': 'perfil', text: 'Meu perfil', onclick: () => show('perfil') }), el('button', { 'data-t': 'aparencia', text: 'Aparência', onclick: () => show('aparencia') }), el('button', { 'data-t': 'voz', text: 'Voz e áudio', onclick: () => show('voz') }), el('button', { 'data-t': 'conta', text: 'Conta e segurança', onclick: () => show('conta') }));
+  const show = t => { tabs.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.t === t)); if (body.firstChild && body.firstChild._cleanup) body.firstChild._cleanup(); body.replaceChildren(t === 'perfil' ? profileEditor() : t === 'aparencia' ? themePanel() : t === 'voz' ? voicePanel() : t === 'novidades' ? newsPanel() : accountPanel()); };
+  tabs.append(el('button', { 'data-t': 'perfil', text: 'Meu perfil', onclick: () => show('perfil') }), el('button', { 'data-t': 'aparencia', text: 'Aparência', onclick: () => show('aparencia') }), el('button', { 'data-t': 'voz', text: 'Voz e áudio', onclick: () => show('voz') }), el('button', { 'data-t': 'conta', text: 'Conta e segurança', onclick: () => show('conta') }), el('button', { 'data-t': 'novidades', class: newsUnseen() ? 'has-news' : '', text: 'Novidades ✨', onclick: () => show('novidades') }));
   modal('Configurações', el('div', { class: 'field', style: 'gap:16px' }, tabs, body), { wide: true, onClose: () => { if (body.firstChild && body.firstChild._cleanup) body.firstChild._cleanup(); } });
   show(tab);
+}
+/* ---------------- novidades (patch notes) ---------------- */
+// a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
+const NEWS = [
+  { id: 6, date: '06/12/2026', title: 'Perfil no estilo Discord', items: [
+    ['🪪', 'Cartão de perfil novo: sem a caixa no meio, com o texto se ajustando às cores do perfil'],
+    ['💬', 'Botões compactos logo abaixo do nome (Mensagem, @ e ⋯), na cor do perfil de cada um'],
+    ['🖼️', 'Molduras da foto: neon, RGB gamer, arco-íris, corações, florzinhas, estrelas, oceano, neve, natal, gatinho, anjinho e diabinho'],
+    ['✨', 'Efeitos animados no perfil: neve, corações, brilhos, pétalas, bolhas e estrelas'],
+    ['🎨', 'O nome no perfil agora aparece com a mesma cor da lista de membros'],
+    ['🔍', 'Sumiu o fiozinho colorido que aparecia em volta de algumas fotos'],
+    ['📌', 'A mini-tela da transmissão pode ser arrastada para qualquer canto e mudar de tamanho'],
+    ['📰', 'Esta aba de Novidades!']] },
+  { id: 5, date: '06/12/2026', title: 'Temas novos 🎨', items: [
+    ['🌊', 'Aqua Splash, Oceano, Lavanda, Menta, Pôr do sol e Meia-noite'],
+    ['🎄', 'Natalino (de noite) e Natal de dia ☃️, com neve caindo, luzinhas e gorrinho do Papai Noel em todo mundo'],
+    ['❄️', 'Dá para desligar a neve em Aparência, se preferir']] },
+  { id: 4, date: '06/12/2026', title: 'Salas de voz melhores', items: [
+    ['🔎', 'Modo destaque: clique numa pessoa ou numa tela para ela ficar grande no meio'],
+    ['📺', 'Com transmissão, tudo cabe na janela: sem barrinha de rolagem e com a tela no formato certinho'],
+    ['❌', 'Dá para fechar uma transmissão e abrir de novo depois, por uma faixinha com "Assistir"'],
+    ['↕️', 'Quem administra o servidor pode trocar canais e salas de lugar (arrastando ou pelo ⇅)'],
+    ['🔁', 'Se uma tela chegar preta, o app tenta de novo sozinho']] },
+  { id: 3, date: '06/12/2026', title: 'App do Xodó\'S para Windows 💻', items: [
+    ['🎮', 'Transmite só o som do jogo, sem as vozes da call nem do Discord'],
+    ['🪶', 'Transmitir pesa menos no computador'],
+    ['⬆️', 'O app se atualiza sozinho']] },
+  { id: 2, date: '05/12/2026', title: 'Calls mais firmes', items: [
+    ['📞', 'Entrar nas salas ficou bem mais confiável, e dá para ver quem está em call certinho'],
+    ['📷', 'Câmera, chat da sala e "segure para falar"'],
+    ['🔄', 'A voz reconecta sozinha se a internet piscar']] }
+];
+const newsSeen = () => { try { return +localStorage.getItem('xodos-news') || 0; } catch { return 0; } };
+const newsUnseen = () => NEWS[0].id > newsSeen();
+function markNewsSeen() { try { localStorage.setItem('xodos-news', String(NEWS[0].id)); } catch {} document.querySelectorAll('.has-news').forEach(x => x.classList.remove('has-news')); const b = document.querySelector('.news-bar'); if (b) b.remove(); }
+function newsPanel() {
+  const seen = newsSeen(); markNewsSeen();
+  return el('div', { class: 'news' }, el('h3', { class: 'section-title', text: 'Novidades do Xodó\'S' }),
+    ...NEWS.map(n => el('article', { class: 'news-item' + (n.id > seen ? ' new' : '') },
+      el('div', { class: 'news-head' }, el('b', { text: n.title }), n.id > seen ? el('span', { class: 'news-new', text: 'NOVO' }) : null, el('time', { text: n.date })),
+      el('ul', {}, ...n.items.map(([e, t]) => el('li', {}, el('span', { class: 'news-e', text: e }), el('span', { text: t })))))));
+}
+function newsNudge() {
+  if (!newsUnseen() || (typeof kakaOpen !== 'undefined' && kakaOpen) || document.querySelector('.news-bar, .update-bar')) { if (newsUnseen()) setTimeout(newsNudge, 20000); return; }
+  const bar = el('div', { class: 'update-bar news-bar', role: 'status' }, el('span', { text: '✨ Tem novidades no Xodó\'S!' }),
+    el('button', { class: 'btn primary', text: 'Ver', onclick: () => { bar.remove(); openSettings('novidades'); } }),
+    el('button', { class: 'icon-btn', 'aria-label': 'Depois', onclick: () => { bar.remove(); markNewsSeen(); } }, icon('i-x')));
+  document.body.append(bar);
 }
 function profileEditor() {
   const me = st.profiles.get(st.uid);
@@ -2165,17 +2213,52 @@ function renderMini() {
   const uid = watching ? [...V.screens.keys()][0] : null, v = uid && V.screenVideos.get(uid);
   if (!v || document.pictureInPictureElement === v) { if (box) box.remove(); setTimeout(trackWatch, 50); return; }
   if (!box) {
-    box = el('div', { id: 'mini', class: 'mini-player', role: 'region', 'aria-label': 'Mini-tela da transmissão' });
-    document.body.append(box);
+    box = el('div', { id: 'mini', class: 'mini-player', role: 'region', 'aria-label': 'Mini-tela da transmissão', title: 'Arraste para mudar de lugar' });
+    document.body.append(box); miniDrag(box);
   }
   box.replaceChildren(v,
     el('span', { class: 'tag', text: 'Tela de ' + nameOf(uid) }),
     el('div', { class: 'mini-acts' },
       canPip(v) ? el('button', { class: 'icon-btn', 'aria-label': 'Janelinha flutuante', title: 'Janelinha flutuante', onclick: () => openPip(v) }, icon('i-pip')) : null,
       el('button', { class: 'icon-btn', 'aria-label': 'Voltar para a sala', title: 'Voltar para a sala', onclick: () => openRoom(V.room) }, icon('i-full')),
-      el('button', { class: 'icon-btn', 'aria-label': 'Fechar mini-tela', title: 'Fechar', onclick: () => { V.miniClosed = true; renderMini(); } }, icon('i-x'))));
+      el('button', { class: 'icon-btn', 'aria-label': 'Fechar mini-tela', title: 'Fechar', onclick: () => { V.miniClosed = true; renderMini(); } }, icon('i-x'))),
+    el('span', { class: 'mini-resize', title: 'Puxe para mudar o tamanho', 'aria-hidden': 'true' }));
   v.play().catch(() => {});
   setTimeout(trackWatch, 50);
+}
+
+// a mini-tela pode ser arrastada para qualquer canto e redimensionada pelo cantinho; o lugar fica salvo
+function miniDrag(box) {
+  const KEY = 'xodos-mini';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } };
+  const save = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {} };
+  const place = (x, y, w) => {
+    const W = innerWidth, H = innerHeight;
+    w = Math.max(180, Math.min(w || box.offsetWidth, W - 16, 900)); box.style.width = w + 'px';
+    const h = box.offsetHeight;
+    x = Math.max(8, Math.min(x, W - w - 8)); y = Math.max(8, Math.min(y, H - h - 8));
+    Object.assign(box.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
+    return { x, y, w };
+  };
+  const saved = load();
+  if (saved) requestAnimationFrame(() => place(saved.fx * innerWidth, saved.fy * innerHeight, saved.w));
+  const remember = () => { const r = box.getBoundingClientRect(); save({ fx: r.left / innerWidth, fy: r.top / innerHeight, w: r.width }); };
+  let mode = null, sx = 0, sy = 0, r0 = null;
+  box.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    mode = e.target.closest('.mini-resize') ? 'size' : 'move';
+    sx = e.clientX; sy = e.clientY; r0 = box.getBoundingClientRect();
+    box.setPointerCapture(e.pointerId); box.classList.add(mode === 'size' ? 'resizing' : 'dragging'); e.preventDefault();
+  });
+  box.addEventListener('pointermove', e => {
+    if (!mode) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (mode === 'move') place(r0.left + dx, r0.top + dy, r0.width);
+    else place(r0.left, r0.top, r0.width + Math.max(dx, dy * 16 / 9));
+  });
+  const end = () => { if (!mode) return; mode = null; box.classList.remove('dragging', 'resizing'); remember(); };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  addEventListener('resize', () => { if (document.contains(box) && box.style.left) { const r = box.getBoundingClientRect(); place(r.left, r.top, r.width); } });
 }
 
 /* ---------------- recadinhos da Kaká (só a própria pessoa vê) ---------------- */
@@ -3081,6 +3164,7 @@ async function startApp() {
   if (firstTime) { setView({ kind: 'kaka', id: 'kaka' }); chime([523, 659, 784]); }
   else setView(firstChannel() || { kind: 'channel', id: '' });
   if (!firstTime) setTimeout(loadKakaNotes, 1200);
+  if (firstTime) markNewsSeen(); else setTimeout(newsNudge, 5000); // quem acabou de chegar não precisa do aviso de novidades
   if (params.get('admin') === '1') { history.replaceState(null, '', location.pathname); openAdmin(); }
   else if (params.has('convite') || params.has('code')) history.replaceState(null, '', location.pathname);
   document.addEventListener('click', () => { for (const a of V.audios.values()) if (a.paused) a.play().catch(() => {}); });
