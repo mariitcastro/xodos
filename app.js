@@ -1399,6 +1399,8 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 17, date: '07/12/2026', title: 'Atalho agora é Ctrl+R ⌨️', items: [
+    ['🔄', 'Pra recarregar o Xodó\'S agora é Ctrl+R (no Mac, Cmd+R), e ele volta pra sala de voz sozinho']] },
   { id: 16, date: '07/12/2026', title: 'Zoom na foto 🔍', items: [
     ['🔍', 'Ao trocar a foto de perfil, dá pra dar zoom e arrastar pra escolher a parte que aparece'],
     ['🖼️', 'Também tem o botão "Ajustar zoom" pra arrumar a foto que você já usa'],
@@ -1417,8 +1419,8 @@ const NEWS = [
     ['🖼️', 'Moldura nova "Dinossaurinhos" com os desenhinhos de aquarela: pescoçudo, pterossauro, estego e rex'],
     ['✨', 'Efeito do perfil "Dinos" com os dinossaurinhos passeando pelo cartão'],
     ['🎀', 'Decoração da foto: 7 dinossaurinhos pra escolher, até a mamãe com os ovinhos 🥚']] },
-  { id: 12, date: '06/12/2026', title: 'Atalho Alt+R ⌨️', items: [
-    ['🔄', 'Aperte Alt+R para recarregar o Xodó\'S, igual no Discord'],
+  { id: 12, date: '06/12/2026', title: 'Atalho Ctrl+R ⌨️', items: [
+    ['🔄', 'Aperte Ctrl+R para recarregar o Xodó\'S, igual no Discord'],
     ['🎙️', 'Se você estava numa sala de voz, ele volta pra sala sozinho depois de recarregar']] },
   { id: 11, date: '06/12/2026', title: 'Lavanda & Mirtilo 🪻', items: [
     ['🖼️', 'Moldura nova "Lavanda & Mirtilo": raminho de lavanda, abelhinha e um gatinho-mirtilo espiando'],
@@ -3546,12 +3548,12 @@ async function startApp() {
   if (innerWidth <= 760 && !firstTime && !params.has('admin')) $('#app').classList.add('show-nav');
 }
 window.addEventListener('beforeunload', () => { if (V.peer) try { V.peer.destroy(); } catch {} });
-// Alt+R recarrega o app (igual ao Discord) e volta para onde a pessoa estava, inclusive na sala de voz
+// Ctrl+R recarrega o app (igual ao Discord) e volta para onde a pessoa estava, inclusive na sala de voz
 function quickReload() {
   try { sessionStorage.setItem('xodos-reload', JSON.stringify({ t: Date.now(), view: st.view || null, room: V.room || null })); } catch {}
   toast('Recarregando…'); setTimeout(() => location.reload(), 120);
 }
-document.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyR' && !e.repeat && st.uid) { e.preventDefault(); quickReload(); } }, true);
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyR' && !e.repeat && st.uid) { e.preventDefault(); quickReload(); } }, true);
 function restoreAfterReload() {
   let r = null; try { r = JSON.parse(sessionStorage.getItem('xodos-reload') || 'null'); sessionStorage.removeItem('xodos-reload'); } catch {}
   if (!r || Date.now() - r.t > 60000) return false;
