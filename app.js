@@ -1272,6 +1272,9 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 12, date: '06/12/2026', title: 'Atalho Alt+R ⌨️', items: [
+    ['🔄', 'Aperte Alt+R para recarregar o Xodó\'S, igual no Discord'],
+    ['🎙️', 'Se você estava numa sala de voz, ele volta pra sala sozinho depois de recarregar']] },
   { id: 11, date: '06/12/2026', title: 'Lavanda & Mirtilo 🪻', items: [
     ['🖼️', 'Moldura nova "Lavanda & Mirtilo": raminho de lavanda, abelhinha e um gatinho-mirtilo espiando'],
     ['✨', 'Efeito do perfil "Lavanda" com florzinhas, abelhinhas e mirtilos flutuando'],
@@ -3263,7 +3266,7 @@ async function startApp() {
   renderAll();
   const firstTime = !st.me.welcomed;
   if (firstTime) { setView({ kind: 'kaka', id: 'kaka' }); chime([523, 659, 784]); }
-  else setView(firstChannel() || { kind: 'channel', id: '' });
+  else if (!restoreAfterReload()) setView(firstChannel() || { kind: 'channel', id: '' });
   if (!firstTime) setTimeout(loadKakaNotes, 1200);
   if (firstTime) markNewsSeen(); else setTimeout(newsNudge, 5000); // quem acabou de chegar não precisa do aviso de novidades
   if (params.get('admin') === '1') { history.replaceState(null, '', location.pathname); openAdmin(); }
@@ -3273,6 +3276,21 @@ async function startApp() {
   if (innerWidth <= 760 && !firstTime && !params.has('admin')) $('#app').classList.add('show-nav');
 }
 window.addEventListener('beforeunload', () => { if (V.peer) try { V.peer.destroy(); } catch {} });
+// Alt+R recarrega o app (igual ao Discord) e volta para onde a pessoa estava, inclusive na sala de voz
+function quickReload() {
+  try { sessionStorage.setItem('xodos-reload', JSON.stringify({ t: Date.now(), view: st.view || null, room: V.room || null })); } catch {}
+  toast('Recarregando…'); setTimeout(() => location.reload(), 120);
+}
+document.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyR' && !e.repeat && st.uid) { e.preventDefault(); quickReload(); } }, true);
+function restoreAfterReload() {
+  let r = null; try { r = JSON.parse(sessionStorage.getItem('xodos-reload') || 'null'); sessionStorage.removeItem('xodos-reload'); } catch {}
+  if (!r || Date.now() - r.t > 60000) return false;
+  const has = id => st.channels.some(c => c.id === id);
+  const ok = v => v && (((v.kind === 'channel' || v.kind === 'room') && has(v.id)) || v.kind === 'dm' || v.kind === 'kaka');
+  if (ok(r.view)) setView(r.view);
+  if (r.room && has(r.room)) setTimeout(() => joinRoom(r.room), 400);
+  return ok(r.view);
+}
 boot().catch(fatal);
 
 /* ---------------- atualização automática ----------------
