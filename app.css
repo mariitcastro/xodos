@@ -867,3 +867,10 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .screen .screen-close { position: absolute; right: 96px; top: 8px; background: rgba(0,0,0,.55); color: #fff; }
 .screen .screen-close:hover { background: rgba(200,20,90,.85); }
 .closed-screens { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 4px 0; }
+
+/* recadinho da Kaká */
+.kaka-note { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+.kaka-note-head { display: flex; align-items: center; gap: 12px; }
+.kaka-note-head > div { text-align: left; }
+.kaka-note-head small { display: block; }
+.kaka-note-text { margin: 0; padding: 14px 16px; border-radius: 16px; background: var(--raised); border: 1px solid var(--line); font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -2098,10 +2098,33 @@ function renderMini() {
   setTimeout(trackWatch, 50);
 }
 
+/* ---------------- recadinhos da Kaká (só a própria pessoa vê) ---------------- */
+const kakaQueue = []; let kakaOpen = false;
+async function loadKakaNotes() {
+  const { data } = await sb.from('kaka_notes').select('id, content, created_at').is('seen_at', null).order('created_at');
+  (data || []).forEach(showKakaNote);
+}
+function showKakaNote(n) {
+  if (!n || n.seen_at || kakaQueue.some(x => x.id === n.id)) return;
+  kakaQueue.push(n); if (!kakaOpen) nextKakaNote();
+}
+function nextKakaNote() {
+  const n = kakaQueue[0]; if (!n) { kakaOpen = false; return; }
+  kakaOpen = true; chime([659, 784, 988]);
+  const done = () => { sb.rpc('kaka_seen', { note: n.id }).then(() => {}, () => {}); kakaQueue.shift(); setTimeout(nextKakaNote, 300); };
+  let closeFn = null;
+  const body = el('div', { class: 'kaka-note' },
+    el('div', { class: 'kaka-note-head' }, avatarEl(KAKA, 56), el('div', {}, el('b', {}, 'Kaká ', el('span', { class: 'bot-tag', text: 'BOT' })), el('small', { class: 'muted', text: 'mandou um recadinho só para você 💌' }))),
+    el('p', { class: 'kaka-note-text', text: n.content }),
+    el('button', { class: 'btn primary', text: 'Recebido 💖', onclick: () => closeFn && closeFn() }));
+  closeFn = modal('Recadinho da Kaká', body, { onClose: done });
+}
+
 /* ---------------- tempo real ---------------- */
 function subscribeDb() {
   st.db = sb.channel('db')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, p => addIncoming(p.new))
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'kaka_notes', filter: 'user_id=eq.' + st.uid }, p => showKakaNote(p.new))
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, p => removeMessage(p.old.id))
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dm_messages' }, async p => { if (!st.threads.some(t => t.id === p.new.thread_id)) { await loadThreads(); renderSide(); } addIncoming(p.new); })
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'dm_messages' }, p => removeMessage(p.old.id))
@@ -2905,6 +2928,7 @@ async function startApp() {
   const firstTime = !st.me.welcomed;
   if (firstTime) { setView({ kind: 'kaka', id: 'kaka' }); chime([523, 659, 784]); }
   else setView(firstChannel() || { kind: 'channel', id: '' });
+  if (!firstTime) setTimeout(loadKakaNotes, 1200);
   if (params.get('admin') === '1') { history.replaceState(null, '', location.pathname); openAdmin(); }
   else if (params.has('convite') || params.has('code')) history.replaceState(null, '', location.pathname);
   document.addEventListener('click', () => { for (const a of V.audios.values()) if (a.paused) a.play().catch(() => {}); });
