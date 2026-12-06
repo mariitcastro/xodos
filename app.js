@@ -1174,7 +1174,7 @@ function profileCard(p, opts = {}) {
       p.status ? el('div', { class: 'pc-bubble', title: 'Status' }, el('span', { text: p.status })) : null,
       badges.length ? el('div', { class: 'pc-badges' }, ...badges) : null),
     el('div', { class: 'pc-body' },
-      el('div', { class: 'pc-name' }, el('span', { class: 'pname', text: p.display_name || '—', style: nameStyle(p) })),
+      el('div', { class: 'pc-name' }, el('span', { class: 'pname', text: p.display_name || '—', style: nameStyle(p, p.bot || !p.id ? null : userColor(p.id, st.mode === 'server' && curServer() ? curServer().id : null)) })),
       el('div', { class: 'pc-user' }, el('span', { text: '@' + (p.username || '') }), p.pronouns ? el('span', { class: 'pc-pron', text: p.pronouns }) : null),
       p.bio ? section('Sobre mim', el('div', { class: 'pc-bio', text: p.bio })) : null,
       p.created_at ? section('Membro desde', el('div', { class: 'pc-since', text: '🎀 ' + new Date(p.created_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) })) : null,
