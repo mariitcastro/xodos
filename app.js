@@ -131,11 +131,16 @@ const FONTS = {
   forte: { label: 'Forte', g: 'Bungee', fam: '"Bungee", sans-serif', size: .9 }
 };
 const DECOS = { '': { label: 'Nenhuma', e: '' }, laco: { label: 'Laço', e: '🎀' }, coracoes: { label: 'Corações', e: '💗' }, brilhos: { label: 'Brilhos', e: '✨' }, coroa: { label: 'Coroa', e: '👑' }, flores: { label: 'Flores', e: '🌸' }, estrela: { label: 'Estrela', e: '⭐' } };
+const FRAMES = { '': { label: 'Nenhuma' }, neon: { label: 'Neon' }, rgb: { label: 'RGB gamer' }, arcoiris: { label: 'Arco-íris' }, coracoes: { label: 'Corações' }, flores: { label: 'Florzinhas' },
+  estrelas: { label: 'Estrelas' }, bolhas: { label: 'Oceano' }, neve: { label: 'Neve' }, bengala: { label: 'Natal' }, gatinho: { label: 'Gatinho', head: 1 }, anjo: { label: 'Anjinho', head: 1 }, diabinho: { label: 'Diabinho', head: 1 } };
+const EFFECTS = { '': { label: 'Nenhum', e: '∅' }, neve: { label: 'Neve', e: '❄️', m: 'fall' }, coracoes: { label: 'Corações', e: '💗', m: 'rise' }, brilhos: { label: 'Brilhos', e: '✨', m: 'twinkle' },
+  petalas: { label: 'Pétalas', e: '🌸', m: 'fall' }, bolhas: { label: 'Bolhas', e: '🫧', m: 'rise' }, estrelas: { label: 'Estrelas', e: '⭐', m: 'twinkle' } };
+const fxLayer = k => EFFECTS[k] && k ? el('div', { class: 'pc-fx fx-' + k + ' ' + EFFECTS[k].m, 'aria-hidden': 'true' }, el('i', { class: 'l1' }), el('i', { class: 'l2' })) : null;
 const PALETTES = [['#FF3E96', '#FF83FA'], ['#FFB3D1', '#FFE3F0'], ['#EE6AA7', '#B865F0'], ['#FF9EC4', '#FFD86B'], ['#C084FC', '#7DD3FC'], ['#FF7A9A', '#FFC2A8'], ['#F472B6', '#FDE68A'], ['#6EE7B7', '#F9A8D4']];
 const hex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : null;
 function styleOf(p) {
   const s = (p && p.style && typeof p.style === 'object') ? p.style : {};
-  return { p: hex(s.p), a: hex(s.a), font: FONTS[s.font] ? s.font : 'padrao', eff: ['solid', 'gradient', 'glow'].includes(s.eff) ? s.eff : '', c1: hex(s.c1) || '#FF3E96', c2: hex(s.c2) || '#FF83FA', deco: DECOS[s.deco] ? s.deco : '' };
+  return { p: hex(s.p), a: hex(s.a), font: FONTS[s.font] ? s.font : 'padrao', eff: ['solid', 'gradient', 'glow'].includes(s.eff) ? s.eff : '', c1: hex(s.c1) || '#FF3E96', c2: hex(s.c2) || '#FF83FA', deco: DECOS[s.deco] ? s.deco : '', frame: FRAMES[s.frame] ? s.frame : '', fx: EFFECTS[s.fx] ? s.fx : '' };
 }
 const loadedFonts = new Set();
 function loadFont(key) {
@@ -163,6 +168,8 @@ function avatarEl(p, size = 32, opts = {}) {
   if (opts.dot) d.append(el('span', { class: 'dot' + (st.online.has(uid) ? ' on' : '') }));
   const deco = p && !p.bot && size >= 22 ? styleOf(p).deco : '';
   if (deco) { d.classList.add('has-deco'); d.append(el('span', { class: 'deco deco-' + deco, 'aria-hidden': 'true', text: DECOS[deco].e })); }
+  const frame = p && !p.bot && size >= 20 ? styleOf(p).frame : '';
+  if (frame) { d.classList.add('has-frame'); if (FRAMES[frame].head) d.classList.add('fr-head'); d.append(el('span', { class: 'frame fr-' + frame, 'aria-hidden': 'true' })); }
   if (p && p.bot) label.replaceWith(el('img', { src: 'kaka.svg', alt: 'Kaká' }));
   if (p && p.avatar_path) signedUrl('profiles', p.avatar_path).then(u => { if (u) label.replaceWith(el('img', { src: u, alt: '', decoding: 'async' })); });
   return d;
@@ -1168,7 +1175,8 @@ function profileCard(p, opts = {}) {
       el('div', { class: 'pc-user' }, el('span', { text: '@' + (p.username || '') }), p.pronouns ? el('span', { class: 'pc-pron', text: p.pronouns }) : null),
       p.bio ? section('Sobre mim', el('div', { class: 'pc-bio', text: p.bio })) : null,
       p.created_at ? section('Membro desde', el('div', { class: 'pc-since', text: '🎀 ' + new Date(p.created_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) })) : null,
-      ...(opts.extra || [])));
+      ...(opts.extra || [])),
+    fxLayer(sty.fx));
 }
 function openProfile(uid) {
   const ap = $('#app'); if (ap) ap.classList.remove('show-members');
@@ -1262,7 +1270,15 @@ function profileEditor() {
       st_.eff ? el('div', { class: 'swatches' }, el('label', { class: 'pal-custom' }, st_.eff === 'gradient' ? 'Cores:' : 'Cor:', colorIn('c1', 'Cor 1'), st_.eff === 'gradient' ? colorIn('c2', 'Cor 2') : null),
         ...PALETTES.slice(0, 6).map(([a, b]) => el('button', { type: 'button', class: 'pal small', style: `background:${st_.eff === 'gradient' ? `linear-gradient(90deg,${a},${b})` : a}`, 'aria-label': 'Cores do nome', onclick: () => { draft.style.c1 = a; draft.style.c2 = b; refresh(); } }))) : null,
       el('h3', { class: 'section-title', text: '🎀 Decoração da foto' }),
-      el('div', { class: 'deco-grid' }, ...Object.entries(DECOS).map(([k, d]) => el('button', { type: 'button', class: 'deco-opt' + (st_.deco === k ? ' on' : ''), onclick: () => setS('deco', k) }, el('span', { class: 'deco-e', text: d.e || '∅' }), el('small', { text: d.label })))));
+      el('div', { class: 'deco-grid' }, ...Object.entries(DECOS).map(([k, d]) => el('button', { type: 'button', class: 'deco-opt' + (st_.deco === k ? ' on' : ''), onclick: () => setS('deco', k) }, el('span', { class: 'deco-e', text: d.e || '∅' }), el('small', { text: d.label })))),
+      el('h3', { class: 'section-title', text: '🖼️ Moldura da foto' }),
+      el('p', { class: 'muted', style: 'margin:-4px 0 0;font-size:12px', text: 'Aparece em volta da sua foto em todo lugar: chat, salas, lista de membros.' }),
+      el('div', { class: 'frame-grid' }, ...Object.entries(FRAMES).map(([k, f]) => el('button', { type: 'button', class: 'frame-opt' + (st_.frame === k ? ' on' : ''), onclick: () => setS('frame', k) },
+        avatarEl({ ...fake, style: { ...fake.style, frame: k, deco: '' } }, 46), el('small', { text: f.label })))),
+      el('h3', { class: 'section-title', text: '✨ Efeito do perfil' }),
+      el('p', { class: 'muted', style: 'margin:-4px 0 0;font-size:12px', text: 'Uma animação no seu cartão, quando alguém abre o seu perfil.' }),
+      el('div', { class: 'frame-grid' }, ...Object.entries(EFFECTS).map(([k, f]) => el('button', { type: 'button', class: 'frame-opt' + (st_.fx === k ? ' on' : ''), onclick: () => setS('fx', k) },
+        el('div', { class: 'fx-box', style: st_.p && st_.a ? `background:linear-gradient(135deg,${st_.p},${st_.a})` : null }, k ? fxLayer(k) : el('span', { text: '∅' })), el('small', { text: f.e + ' ' + f.label })))));
   };
   const inp = (key, max, ta) => { const i = el(ta ? 'textarea' : 'input', { class: 'input', value: draft[key] || '', maxlength: String(max), rows: ta ? '3' : null }); i.oninput = () => { draft[key] = i.value; refresh(); }; return i; };
   const pick = kind => { const f = el('input', { type: 'file', accept: IMG_TYPES.join(',') }); f.onchange = () => { const x = f.files[0]; if (x && checkImage(x, 8)) { files[kind] = x; refresh(); } }; f.click(); };
@@ -1275,7 +1291,7 @@ function profileEditor() {
     if (!String(draft.display_name || '').trim()) return err.textContent = 'Escreva um nome de exibição.';
     busy(save, true, 'Salvando…');
     try {
-      const sty = styleOf({ style: draft.style }), cleanStyle = { font: sty.font, eff: sty.eff, c1: sty.c1, c2: sty.c2, deco: sty.deco }; if (draft.style.p && draft.style.a) { cleanStyle.p = sty.p; cleanStyle.a = sty.a; }
+      const sty = styleOf({ style: draft.style }), cleanStyle = { font: sty.font, eff: sty.eff, c1: sty.c1, c2: sty.c2, deco: sty.deco, frame: sty.frame, fx: sty.fx }; if (draft.style.p && draft.style.a) { cleanStyle.p = sty.p; cleanStyle.a = sty.a; }
       const upd = { display_name: draft.display_name.trim(), username: u, status: (draft.status || '').trim(), bio: (draft.bio || '').trim(), pronouns: (draft.pronouns || '').trim().slice(0, 40), style: cleanStyle }, old = [];
       for (const kind of ['avatar', 'banner']) {
         const col = kind + '_path';
