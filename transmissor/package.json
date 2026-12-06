@@ -1,0 +1,23 @@
+{
+  "name": "xodos-desktop",
+  "productName": "Xodos",
+  "version": "1.0.0",
+  "description": "Xodó'S para Windows",
+  "author": "Xodó'S",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "devDependencies": {
+    "electron": "44.11.5",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "io.github.mariitcastro.xodos",
+    "productName": "Xodos",
+    "artifactName": "Xodos-Setup.${ext}",
+    "files": ["main.js", "preload.js", "icon.png"],
+    "extraResources": [{ "from": "native/xodos-audio.exe", "to": "xodos-audio.exe" }],
+    "win": { "target": "nsis", "icon": "icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Xodó'S", "uninstallDisplayName": "Xodó'S" }
+  }
+}

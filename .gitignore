@@ -1,0 +1,4 @@
+transmissor/node_modules/
+transmissor/dist/
+transmissor/native/*.exe
+transmissor/native/*.obj

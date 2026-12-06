@@ -1,0 +1,42 @@
+name: App do Xodó'S para Windows
+
+on:
+  push:
+    branches: [main]
+    paths: ['transmissor/**', '.github/workflows/app-windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Compilar a captura de som
+        working-directory: transmissor/native
+        run: cl /nologo /O2 /EHsc /W3 /DUNICODE /D_UNICODE xodos-audio.cpp /Fe:xodos-audio.exe /link mmdevapi.lib ole32.lib user32.lib
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Montar o instalador
+        working-directory: transmissor
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win nsis --x64 --publish never
+
+      - name: Publicar para download
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh release delete app-windows --yes --cleanup-tag || true
+          gh release create app-windows transmissor/dist/Xodos-Setup.exe --title "Xodó'S para Windows" --notes "Instalador do app do Xodó'S para Windows. Baixe o Xodos-Setup.exe e abra." --latest

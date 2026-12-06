@@ -2212,7 +2212,7 @@ function renderRoom() {
   const stage = el('div', { class: 'room-stage' },
     el('div', { class: 'room' }, screens.childElementCount ? screens : null,
       people.length ? tiles : el('div', { class: 'empty' }, el('b', { text: 'Sala vazia' }), 'Entre e chame o pessoal.'),
-      here ? el('p', { class: 'muted', style: 'text-align:center;font-size:13px;margin:0', text: 'Som do jogo: compartilhe a JANELA do jogo com "Compartilhar áudio" marcado — vai só o som dele, sem eco da call (Chrome ou Edge no Windows).' }) : null),
+      here ? el('p', { class: 'muted', style: 'text-align:center;font-size:13px;margin:0', text: DESKTOP() ? 'Som do jogo: em Compartilhar tela, escolha a janela do jogo — vai só o som dele, ninguém se ouve ✨' : 'Som do jogo: compartilhe a JANELA do jogo com "Compartilhar áudio" marcado — vai só o som dele, sem eco da call (Chrome ou Edge no Windows).' }) : null),
     bar);
   const lay = main.querySelector('.room-layout');
   if (lay && lay.dataset.room === c.id) { // só atualiza o palco: o chat (e o que você está digitando) fica intacto
@@ -2595,7 +2595,13 @@ async function toggleScreen() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return toast('Este aparelho não deixa compartilhar a tela pelo navegador. Use o computador (Chrome ou Edge).');
   const isWin = /Windows/.test(navigator.userAgent), isMac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
   let mode = shareAudioMode();
-  const tips = {
+  const desk = DESKTOP();
+  if (desk && mode === 'tab') mode = 'window';
+  const tips = desk ? {
+    window: 'Escolha a janela do jogo (ou do programa) na próxima tela: vai só o som dele. Discord e as vozes da call ficam de fora ✨',
+    system: 'Vai o som do computador todo, menos a call do Xodó\'S (ninguém se ouve). O Discord vai junto, se estiver aberto.',
+    none: 'Só a imagem vai. Nenhum som do seu computador é transmitido.'
+  } : {
     window: isMac ? 'No Mac, só vai som de uma aba do Chrome (escolha a aba e marque "Compartilhar áudio da aba"). Som de jogos e apps não vai.'
       : 'Na próxima tela escolha a aba "Janela", clique no jogo e deixe "Compartilhar áudio" marcado. Vai só o som do jogo: ninguém se ouve.',
     tab: 'Para filmes, YouTube e streaming: na próxima tela escolha a aba "Guia/Aba do Chrome", clique na aba do vídeo e marque "Compartilhar áudio da guia". Vai só o som dela: ninguém se ouve.',
@@ -2605,7 +2611,7 @@ async function toggleScreen() {
   const tipEl = el('p', { class: 'vnote' });
   const modes = el('div', { class: 'share-audio', role: 'radiogroup', 'aria-label': 'Som da transmissão' });
   const drawModes = () => {
-    modes.replaceChildren(...[['window', '🎮 Só o jogo'], ['tab', '🌐 Aba do navegador'], ['system', '🔊 Computador todo'], ['none', '🔇 Sem som']].map(([k, label]) =>
+    modes.replaceChildren(...(desk ? [['window', '🎮 Só o programa'], ['system', '🔊 Computador (sem a call)'], ['none', '🔇 Sem som']] : [['window', '🎮 Só o jogo'], ['tab', '🌐 Aba do navegador'], ['system', '🔊 Computador todo'], ['none', '🔇 Sem som']]).map(([k, label]) =>
       el('button', { type: 'button', class: 'chip' + (mode === k ? ' on' : ''), role: 'radio', 'aria-checked': String(mode === k), onclick: () => { mode = k; try { localStorage.setItem('xodos-share-audio', k); } catch {} drawModes(); } }, label)));
     tipEl.textContent = '🔊 ' + tips[mode];
   };
@@ -2613,6 +2619,7 @@ async function toggleScreen() {
   const ov = el('div', { class: 'overlay sheet-ov', onclick: e => { if (e.target === ov) ov.remove(); } },
     el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Compartilhar tela' },
       el('div', { class: 'preview', text: 'Som da transmissão' }), modes, tipEl,
+      !desk && isWin ? el('p', { class: 'vnote desk-tip' }, '💻 Quer mandar só o som do jogo, sem ninguém se ouvir? ', el('a', { href: DESKTOP_DOWNLOAD, target: '_blank', rel: 'noopener noreferrer', text: 'Baixe o Xodó\'S para Windows' }), '.') : null,
       el('div', { class: 'preview', text: 'O que você vai transmitir?' }),
       ...Object.entries(SHARE_PRESETS).map(([k, pr]) => el('button', { class: 'sheet-btn share-opt', onclick: () => { ov.remove(); startScreen(k); } }, el('span', {}, el('b', { text: pr.label }), el('br'), el('small', { class: 'muted', text: pr.desc })))),
       el('button', { class: 'sheet-btn cancel', text: 'Cancelar', onclick: () => ov.remove() })));
@@ -2621,7 +2628,65 @@ async function toggleScreen() {
 // Chrome, Edge, Brave e Opera mandam o som junto; Firefox e Safari só a imagem (e recusam o pedido de som)
 const shareAudioMode = () => { try { const m = localStorage.getItem('xodos-share-audio'); return ['window', 'tab', 'system', 'none'].includes(m) ? m : 'window'; } catch { return 'window'; } };
 const ownAudioSafe = () => { try { return !!navigator.mediaDevices.getSupportedConstraints().restrictOwnAudio; } catch { return false; } };
+const DESKTOP = () => !!(window.xodosDesktop && window.xodosDesktop.version >= 1);
+const DESKTOP_DOWNLOAD = 'https://github.com/mariitcastro/xodos/releases/latest/download/Xodos-Setup.exe';
+function desktopPick() {
+  return new Promise(async resolve => {
+    let list = [];
+    try { list = await window.xodosDesktop.sources(); } catch {}
+    if (!list.length) { toast('Não achei nenhuma janela para transmitir.'); return resolve(null); }
+    let done = false;
+    const finish = v => { if (done) return; done = true; ov.remove(); resolve(v); };
+    const card = s => el('button', { class: 'desk-src', title: s.name, onclick: () => finish(s) },
+      s.thumb ? el('img', { src: s.thumb, alt: '' }) : el('div', { class: 'desk-thumb' }),
+      el('span', { class: 'desk-name' }, s.icon ? el('img', { src: s.icon, alt: '', class: 'desk-icon' }) : null, el('span', { text: s.name })));
+    const wins = list.filter(s => !s.screen), screens = list.filter(s => s.screen);
+    const ov = el('div', { class: 'overlay sheet-ov', onclick: e => { if (e.target === ov) finish(null); } },
+      el('div', { class: 'sheet desk-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Escolher o que transmitir' },
+        el('div', { class: 'preview', text: 'Janelas (vai só o som do programa escolhido)' }), el('div', { class: 'desk-grid' }, ...wins.map(card)),
+        screens.length ? el('div', { class: 'preview', text: 'Tela inteira' }) : null, screens.length ? el('div', { class: 'desk-grid' }, ...screens.map(card)) : null,
+        el('button', { class: 'sheet-btn cancel', text: 'Cancelar', onclick: () => finish(null) })));
+    document.body.append(ov);
+  });
+}
+function stopDesktopAudio() {
+  const d = V.deskAudio; V.deskAudio = null;
+  if (!d) return;
+  try { window.xodosDesktop.onPcm(null); window.xodosDesktop.onAudioEnded(null); window.xodosDesktop.stopAudio(); } catch {}
+  try { d.node.disconnect(); } catch {}
+  try { d.ctx.close(); } catch {}
+}
+async function desktopGrab(pr) {
+  const src = await desktopPick();
+  if (!src) { const e = new Error('cancelado'); e.name = 'AbortError'; throw e; }
+  await window.xodosDesktop.choose(src.id);
+  const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: pr.fps, max: pr.fps }, width: { ideal: pr.w, max: pr.w }, height: { ideal: pr.h, max: pr.h } }, audio: false });
+  const mode = shareAudioMode();
+  stopDesktopAudio();
+  if (mode === 'none') return stream;
+  const hwnd = !src.screen && mode !== 'system' ? (src.id.match(/^window:(\d+)/) || [])[1] : null;
+  try {
+    const ctx = new AudioContext({ sampleRate: 48000 });
+    await ctx.audioWorklet.addModule('vendor/pcm-worklet.js');
+    const node = new AudioWorkletNode(ctx, 'xodos-pcm', { numberOfInputs: 0, outputChannelCount: [2] });
+    const dest = ctx.createMediaStreamDestination(); node.connect(dest);
+    window.xodosDesktop.onPcm(chunk => { const c = new Uint8Array(chunk.byteLength - (chunk.byteLength & 1)); c.set(chunk.subarray ? chunk.subarray(0, c.length) : new Uint8Array(chunk, 0, c.length)); node.port.postMessage(c.buffer, [c.buffer]); });
+    window.xodosDesktop.onAudioEnded(why => { if (V.deskAudio && V.deskAudio.node === node && why) toast(why === 'programa-fechou' ? 'O programa transmitido fechou: o som parou.' : 'O som da transmissão parou (' + why + ').'); });
+    V.deskAudio = { ctx, node };
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    const r = await window.xodosDesktop.startAudio({ hwnd });
+    if (!r || !r.ok) {
+      stopDesktopAudio();
+      toast(r && /windows-antigo/.test(r.error || '') ? 'Para mandar o som, o Windows precisa estar atualizado (Windows 10 versão 2004 ou mais novo). Foi só a imagem.' : 'Não consegui pegar o som (' + ((r && r.error) || 'erro') + '). Foi só a imagem.');
+      return stream;
+    }
+    stream.addTrack(dest.stream.getAudioTracks()[0]);
+    if (!src.screen && mode === 'window') toast('🎮 Indo só o som de "' + src.name.slice(0, 40) + '" — ninguém se ouve ✨');
+  } catch (e) { console.warn('som do app', e); stopDesktopAudio(); toast('Não consegui pegar o som. Foi só a imagem.'); }
+  return stream;
+}
 async function grabScreen(pr) {
+  if (DESKTOP()) return desktopGrab(pr);
   const mode = shareAudioMode();
   const video = { frameRate: { ideal: pr.fps, max: pr.fps }, width: { ideal: pr.w, max: pr.w }, height: { ideal: pr.h, max: pr.h } };
   if (mode === 'tab') video.displaySurface = 'browser';
@@ -2683,7 +2748,8 @@ async function startScreen(kind) {
   try { vt.contentHint = pr.hint; } catch {}
   const at = V.screen.getAudioTracks()[0]; if (at) { try { at.contentHint = 'music'; } catch {} }
   const surf = (vt.getSettings && vt.getSettings().displaySurface) || '';
-  if (!at && shareAudioMode() !== 'none') toast(surf === 'monitor' && shareAudioMode() === 'window' ? 'Foi sem som: para mandar só o som do jogo, compartilhe a JANELA do jogo (não a tela inteira).' : 'A transmissão foi sem som. Para o som ir, deixe "Compartilhar áudio" marcado na tela de escolha.');
+  if (DESKTOP()) {} // o app de Windows já avisou como ficou o som
+  else if (!at && shareAudioMode() !== 'none') toast(surf === 'monitor' && shareAudioMode() === 'window' ? 'Foi sem som: para mandar só o som do jogo, compartilhe a JANELA do jogo (não a tela inteira).' : 'A transmissão foi sem som. Para o som ir, deixe "Compartilhar áudio" marcado na tela de escolha.');
   else if (at && surf === 'monitor' && !ownAudioSafe()) toast('Atenção: está indo todo o som do computador, com as vozes da call. Para ninguém se ouvir, use "Só o jogo" ou "Aba do navegador".');
   try { const as = at && at.getSettings ? at.getSettings() : {}; window.__xodosReport && window.__xodosReport('diag share: modo=' + shareAudioMode() + ' superficie=' + surf + ' som=' + !!at + ' tiraCall=' + ownAudioSafe() + ' restrictOwnAudio=' + as.restrictOwnAudio); } catch {}
   vt.addEventListener('ended', stopScreen);
@@ -2738,7 +2804,7 @@ async function tuneScreenSender(call) {
 }
 function stopScreen() {
   if (!V.screen) return;
-  V.screen.getTracks().forEach(t => t.stop()); V.screen = null;
+  V.screen.getTracks().forEach(t => t.stop()); V.screen = null; stopDesktopAudio();
   for (const key of [...V.calls.keys()]) if (key.endsWith('screen-out')) closeVCall(key);
   track(); renderVoicePanel(); if (st.view && st.view.kind === 'room') renderRoom();
 }
