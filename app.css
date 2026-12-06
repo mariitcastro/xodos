@@ -862,3 +862,8 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .desk-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .desk-icon { width: 16px; height: 16px; flex: none; }
 .desk-tip a { color: var(--hot); font-weight: 700; }
+
+/* fechar uma transmissão / reabrir */
+.screen .screen-close { position: absolute; right: 96px; top: 8px; background: rgba(0,0,0,.55); color: #fff; }
+.screen .screen-close:hover { background: rgba(200,20,90,.85); }
+.closed-screens { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 4px 0; }

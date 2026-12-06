@@ -2159,6 +2159,7 @@ function onPresenceSync() {
       refreshPresence();
       const before = V.room ? new Set(Object.entries(presenceShown).filter(([u, p]) => p.room === V.room && u !== st.uid).map(([u]) => u)) : null;
       presenceShown = { ...st.presence };
+      for (const u of [...hiddenScreens]) if (!(st.presence[u] && st.presence[u].sharing)) hiddenScreens.delete(u);
       if (V.room) for (const [u, p] of Object.entries(st.presence)) { // versão antiga não conversa com a nova: avisa
         if (u === st.uid || p.room !== V.room || !p.peer || p.v || oldWarned.has(u)) continue;
         oldWarned.add(u); toast(nameOf(u) + ' está com o Xodó\'S desatualizado e não vai te ver nem ouvir. Peça para fechar o app de vez e abrir de novo.');
@@ -2173,6 +2174,15 @@ function onPresenceSync() {
       if (st.view && st.view.kind === 'room') renderRoom();
       syncCalls();
 }
+// transmissões que a pessoa fechou: ela para de receber o vídeo (alivia a internet dela e de quem transmite)
+const hiddenScreens = new Set();
+function closeScreenView(uid) {
+  hiddenScreens.add(uid);
+  if (document.pictureInPictureElement && document.pictureInPictureElement.dataset.uid === uid) document.exitPictureInPicture().catch(() => {});
+  closeVCall(uid + ':screen-in');
+  track(); renderMini(); if (st.view && st.view.kind === 'room') renderRoom();
+}
+function openScreenView(uid) { hiddenScreens.delete(uid); track(); if (st.view && st.view.kind === 'room') renderRoom(); toast('Abrindo a tela de ' + nameOf(uid) + '…'); }
 function watchingList() {
   if (!V.room || !V.screens.size) return [];
   if (st.view && st.view.kind === 'room' && st.view.id === V.room) return [...V.screens.keys()];
@@ -2180,7 +2190,7 @@ function watchingList() {
   const mini = document.querySelector('#mini video[data-uid]'); if (mini) return [mini.dataset.uid];
   return [];
 }
-function track() { if (!st.lobby) return; const watch = watchingList(); V.lastWatch = watch.join(','); st.lobby.track({ v: 2, room: V.room, peer: V.room ? V.peerId : null, muted: V.muted, deaf: V.deaf, sharing: !!V.screen, cam: !!V.cam, watch }); }
+function track() { if (!st.lobby) return; const watch = watchingList(); V.lastWatch = watch.join(','); st.lobby.track({ v: 2, room: V.room, peer: V.room ? V.peerId : null, muted: V.muted, deaf: V.deaf, sharing: !!V.screen, cam: !!V.cam, watch, hide: [...hiddenScreens] }); }
 function trackWatch() { if (V.room && watchingList().join(',') !== V.lastWatch) track(); }
 const viewersOf = uid => Object.entries(st.presence).filter(([u, p]) => u !== uid && p.room === V.room && (p.watch || []).includes(uid)).map(([u]) => u);
 
@@ -2203,6 +2213,7 @@ function renderRoom() {
       : el('span', { class: 'sound-chip', text: '🔊 com som' }));
     else if (V.screen) box.append(el('span', { class: 'sound-chip' + (V.screen.getAudioTracks().length ? '' : ' off'), text: V.screen.getAudioTracks().length ? '🔊 mandando som' : '🔇 sem som' }));
     if (uid) { const vw = viewersOf(uid); if (vw.length) box.append(el('span', { class: 'watch-chip', title: 'Assistindo: ' + vw.map(nameOf).join(', '), text: '👀 ' + vw.length })); }
+    if (uid) box.append(el('button', { class: 'icon-btn screen-close', 'aria-label': 'Fechar esta transmissão', title: 'Fechar esta transmissão (dá para abrir de novo)', onclick: () => closeScreenView(uid) }, icon('i-x')));
     if (uid && canPip(v)) box.append(el('button', { class: 'icon-btn pip-btn', 'aria-label': 'Janelinha flutuante', title: 'Janelinha flutuante (continua ao sair do app)', onclick: () => openPip(v) }, icon('i-pip')));
     if (uid) { const u = volOf('stream', uid);
       box.append(el('button', { class: 'screen-vol', 'aria-label': 'Volume da transmissão', title: 'Volume da transmissão', onclick: () => volumeSheet(uid, 'stream') },
@@ -2211,7 +2222,9 @@ function renderRoom() {
     screens.append(box);
   };
   if (here && V.screen) { addScreen(V.screen, 'Sua tela', true); const vw = viewersOf(st.uid); screens.lastChild.append(el('span', { class: 'watch-chip', title: vw.length ? 'Assistindo: ' + vw.map(nameOf).join(', ') : 'Ninguém assistindo ainda', text: '👀 ' + vw.length + (vw.length === 1 ? ' assistindo' : ' assistindo') })); }
-  if (here) for (const [uid, s] of V.screens) addScreen(s, 'Tela de ' + nameOf(uid), V.deaf, uid);
+  if (here) for (const [uid, s] of V.screens) if (!hiddenScreens.has(uid)) addScreen(s, 'Tela de ' + nameOf(uid), V.deaf, uid);
+  const closed = here ? people.filter(([uid, p]) => uid !== st.uid && p.sharing && hiddenScreens.has(uid)) : [];
+  if (closed.length) screens.append(el('div', { class: 'closed-screens' }, ...closed.map(([uid]) => el('button', { class: 'btn small', onclick: () => openScreenView(uid) }, '📺 Ver a tela de ' + nameOf(uid)))));
   const tiles = el('div', { class: 'tiles' }, people.map(([uid, p]) => {
     const other = here && uid !== st.uid;
     const camStream = here ? (uid === st.uid ? V.cam : V.cams.get(uid)) : null;
@@ -2365,6 +2378,7 @@ async function joinRoomNow(id) {
   track(); chime([440, 660]); renderVoicePanel(); openRoom(id);
 }
 function leaveRoom(quiet) {
+  hiddenScreens.clear();
   for (const key of [...V.calls.keys()]) closeVCall(key);
   for (const uid of [...V.screenAudio.keys()]) cleanupScreenAudio(uid);
   for (const uid of [...V.screenVideos.keys()]) dropScreenVideo(uid);
@@ -2396,7 +2410,9 @@ function syncCalls() {
   }
   for (const [uid, p] of others) {
     if (V.peerId < p.peer && !V.calls.has(uid + ':voice')) startCall(uid, p.peer, 'voice', V.mic);
-    if (V.screen && !V.calls.has(uid + ':screen-out')) startCall(uid, p.peer, 'screen', V.screen);
+    const hidMe = Array.isArray(p.hide) && p.hide.includes(st.uid);
+    if (V.screen && hidMe && V.calls.has(uid + ':screen-out')) closeVCall(uid + ':screen-out');
+    if (V.screen && !hidMe && !V.calls.has(uid + ':screen-out')) startCall(uid, p.peer, 'screen', V.screen);
     if (V.cam && !V.calls.has(uid + ':cam-out')) startCall(uid, p.peer, 'cam', V.cam);
   }
 }
@@ -2441,6 +2457,7 @@ function onIncomingCall(call) {
   refreshPresence();
   const meta = call.metadata || {}, uid = meta.uid, p = st.presence[uid];
   if (!V.room || !p || uid === st.uid || p.room !== V.room || p.peer !== call.peer || !['voice', 'screen', 'cam'].includes(meta.kind)) { try { call.close(); } catch {} return; }
+  if (meta.kind === 'screen' && hiddenScreens.has(uid)) { try { call.close(); } catch {} return; }
   const key = uid + (meta.kind === 'voice' ? ':voice' : meta.kind === 'cam' ? ':cam-in' : ':screen-in');
   if (V.calls.has(key)) closeVCall(key);
   Object.assign(call, { _uid: uid, _kind: meta.kind, _key: key });
