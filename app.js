@@ -427,7 +427,7 @@ async function logout() {
 }
 function fatal(e) { console.error(e); authScreen(el('h2', { text: 'Algo deu errado' }), el('p', { text: String(e && e.message || e) }), el('button', { class: 'btn primary', text: 'Tentar de novo', onclick: () => location.reload() })); }
 
-const ME_COLS = 'id,username,display_name,status,bio,avatar_path,banner_path,role,approved,current_key_id,created_at,welcomed,must_change_password,pronouns,style,medals';
+const ME_COLS = 'id,username,display_name,status,bio,avatar_path,banner_path,role,approved,current_key_id,created_at,welcomed,must_change_password,pronouns,style,medals,song_path,song_title,song_start';
 async function fetchMe() {
   const [{ data: me, error }, { data: keys }] = await Promise.all([sb.from('profiles').select(ME_COLS).eq('id', st.uid).single(), sb.rpc('my_key_material')]);
   return { data: me ? Object.assign(me, keys || {}) : null, error };
@@ -486,7 +486,7 @@ async function boot() {
 
 /* ---------------- dados ---------------- */
 async function loadProfiles() {
-  const { data } = await sb.from('profiles').select('id,username,display_name,status,bio,avatar_path,banner_path,role,approved,current_key_id,created_at,pronouns,style,medals');
+  const { data } = await sb.from('profiles').select('id,username,display_name,status,bio,avatar_path,banner_path,role,approved,current_key_id,created_at,pronouns,style,medals,song_path,song_title,song_start');
   st.profiles = new Map((data || []).map(p => [p.id, p]));
   const me = st.profiles.get(st.uid); if (me) Object.assign(st.me, me);
   await Promise.race([prefetchAvatars(), new Promise(r => setTimeout(r, 1500))]); // não segura a abertura do app se a internet estiver lenta
@@ -1244,6 +1244,7 @@ function profileCard(p, opts = {}) {
     el('div', { class: 'pc-body' },
       el('div', { class: 'pc-name' }, el('span', { class: 'pname', text: p.display_name || '—', style: nameStyle(p, p.bot || !p.id ? null : userColor(p.id, st.mode === 'server' && curServer() ? curServer().id : null)) })),
       el('div', { class: 'pc-user' }, el('span', { text: '@' + (p.username || '') }), p.pronouns ? el('span', { class: 'pc-pron', text: p.pronouns }) : null),
+      p.song_path ? el('div', { class: 'pc-song' + (opts.song ? '' : ' idle') }, opts.song ? opts.song.btn : el('span', { class: 'pc-song-ic', text: '🎵' }), el('span', { class: 'pc-song-t', text: p.song_title || 'Música do perfil' }), el('span', { class: 'pc-eq', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'))) : null,
       opts.acts || null,
       p.bio ? section('Sobre mim', el('div', { class: 'pc-bio', text: p.bio })) : null,
       p.created_at ? section('Membro desde', el('div', { class: 'pc-since', text: '🎀 ' + new Date(p.created_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) })) : null,
@@ -1283,8 +1284,40 @@ function openProfile(uid) {
     };
     rolesBox = el('div', { class: 'pc-sec' }); draw();
   }
-  close = modal(p.display_name, profileCard(p, { acts, extra: [rolesBox] }), { bare: true });
+  const song = p.song_path ? profileSong(p) : null;
+  const card = profileCard(p, { acts, extra: [rolesBox], song });
+  if (song) song.attach(card.querySelector('.pc-song'));
+  close = modal(p.display_name, card, { bare: true, onClose: () => song && song.stop() });
 }
+// música do perfil: começa baixinho quando alguém abre o cartão e para ao fechar
+const songAuto = () => { try { return localStorage.getItem('xodos-song-auto') !== 'off'; } catch { return true; } };
+function profileSong(p) {
+  let a = null, box = null, fadeT = null, dead = false;
+  const target = () => V.room ? .12 : .35; // em chamada fica bem baixinho pra não atrapalhar a conversa
+  const btn = el('button', { class: 'pc-song-btn', 'aria-label': 'Tocar música', title: 'Tocar / pausar', onclick: () => a && !a.paused ? pause() : play() }, el('span', { text: '▶' }));
+  const mark = on => { if (box) box.classList.toggle('playing', on); btn.firstChild.textContent = on ? '❚❚' : '▶'; btn.setAttribute('aria-label', on ? 'Pausar música' : 'Tocar música'); };
+  const fade = (to, ms, done) => { clearInterval(fadeT); const from = a.volume, t0 = performance.now(); fadeT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); a.volume = from + (to - from) * k; if (k >= 1) { clearInterval(fadeT); done && done(); } }, 40); };
+  const load = async () => {
+    if (a) return a;
+    const u = await signedUrl('profiles', p.song_path); if (!u || dead) return null;
+    a = new Audio(u); a.preload = 'auto'; a.loop = true; a.volume = 0;
+    a.addEventListener('loadedmetadata', () => { const s0 = +p.song_start || 0; if (s0 && s0 < a.duration) a.currentTime = s0; }, { once: true });
+    a.addEventListener('pause', () => mark(false)); a.addEventListener('playing', () => mark(true));
+    return a;
+  };
+  async function play() { const x = await load(); if (!x || dead) return; x.play().then(() => fade(target(), 1200)).catch(() => mark(false)); }
+  function pause() { if (a) fade(0, 300, () => a.pause()); }
+  return {
+    btn,
+    attach(el_) { box = el_; if (songAuto()) play(); },
+    stop() { dead = true; if (a) fade(0, 350, () => { a.pause(); a.removeAttribute('src'); a.load(); }); }
+  };
+}
+const AUDIO_EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'audio/flac': 'flac' };
+const audioType = f => AUDIO_EXT[f.type] ? f.type : ({ mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm', flac: 'audio/flac' })[(f.name.split('.').pop() || '').toLowerCase()] || '';
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const parseMmss = v => { const m = String(v || '').trim().match(/^(\d{1,2})(?::(\d{1,2}))?$/); if (!m) return 0; return m[2] != null ? (+m[1]) * 60 + Math.min(59, +m[2]) : +m[1]; };
+
 async function startDm(uid) {
   const { data, error } = await sb.rpc('open_dm', { other: uid });
   if (error) return toast('Não deu para abrir a conversa.');
@@ -1308,6 +1341,10 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 15, date: '07/12/2026', title: 'Música no perfil 🎵', items: [
+    ['🎶', 'Agora dá pra colocar uma música no seu perfil: ela toca baixinho quando alguém abre o seu cartão'],
+    ['⏱️', 'Dá pra escolher em que parte a música começa (o refrão, por exemplo)'],
+    ['🔕', 'Não quer ouvir as músicas dos outros? Desmarque "Tocar sozinho" em Meu perfil']] },
   { id: 14, date: '06/12/2026', title: "Joguinho I'm Not Extinct 🦖", items: [
     ['🎮', "Tem um joguinho no Xodó'S! Toque no 🦖 na barra da esquerda pra jogar I'm Not Extinct"],
     ['🦕', 'Terminou uma partida? Ganha a medalha Sobrevivente no perfil'],
@@ -1399,12 +1436,12 @@ async function shrinkImage(file, max) {
 }
 function profileEditor() {
   const me = st.profiles.get(st.uid);
-  const draft = { ...me, style: { ...styleOf(me) } }; const files = { avatar: null, banner: null };
+  const draft = { ...me, style: { ...styleOf(me) } }; const files = { avatar: null, banner: null, song: null };
   const custom = el('div', { class: 'field', style: 'gap:14px' });
   const preview = el('div');
   const drawCard = () => {
     const p = { ...draft };
-    const card = profileCard({ ...p, avatar_path: files.avatar ? null : p.avatar_path, banner_path: files.banner ? null : p.banner_path });
+    const card = profileCard({ ...p, song_path: files.song ? 'novo' : p.song_path, avatar_path: files.avatar ? null : p.avatar_path, banner_path: files.banner ? null : p.banner_path });
     if (files.avatar) { const av = card.querySelector('.pc-av .av span'); if (av) av.replaceWith(el('img', { src: URL.createObjectURL(files.avatar), alt: '' })); }
     if (files.banner) { const bn = card.querySelector('.pc-banner'); bn.style.background = ''; bn.append(el('img', { src: URL.createObjectURL(files.banner), alt: '' })); }
     preview.replaceChildren(card);
@@ -1453,6 +1490,31 @@ function profileEditor() {
   };
   const inp = (key, max, ta) => { const i = el(ta ? 'textarea' : 'input', { class: 'input', value: draft[key] || '', maxlength: String(max), rows: ta ? '3' : null }); i.oninput = () => { draft[key] = i.value; refresh(); }; return i; };
   const pick = kind => { const f = el('input', { type: 'file', accept: IMG_TYPES.join(',') }); f.onchange = () => { const x = f.files[0]; if (x && checkImage(x, 8)) { files[kind] = x; refresh(); } }; f.click(); };
+  // 🎵 música do perfil (fica fora do "custom" para os campos não perderem o foco enquanto digita)
+  const songBox = el('div', { class: 'field song-box', style: 'gap:10px' });
+  let testA = null;
+  const stopTest = () => { if (testA) { testA.pause(); testA = null; } };
+  const drawSong = () => {
+    const has = files.song || draft.song_path;
+    const title = el('input', { class: 'input', maxlength: '80', placeholder: 'Nome da música (ex.: Cantora - Música)', value: draft.song_title || '' });
+    title.oninput = () => { draft.song_title = title.value; drawCard(); };
+    const start = el('input', { class: 'input', style: 'max-width:110px', placeholder: '0:00', value: mmss(+draft.song_start || 0), 'aria-label': 'Começar em' });
+    start.onchange = () => { draft.song_start = Math.min(3600, parseMmss(start.value)); start.value = mmss(draft.song_start); };
+    const pickSong = () => { const f = el('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.ogg,.wav,.aac,.flac,.webm' }); f.onchange = () => { const x = f.files[0]; if (!x) return; if (!audioType(x)) return toast('Esse arquivo não parece uma música (use mp3, m4a, ogg ou wav).'); if (x.size > 8 * 1024 * 1024) return toast('A música pode ter até 8 MB. Tente um trecho menor ou um mp3.'); stopTest(); files.song = x; if (!draft.song_title) draft.song_title = x.name.replace(/\.[^.]+$/, '').slice(0, 80); draft.song_start = 0; drawSong(); drawCard(); }; f.click(); };
+    const test = async () => { if (testA) return stopTest(), drawSong(); const u = files.song ? URL.createObjectURL(files.song) : await signedUrl('profiles', draft.song_path); if (!u) return; testA = new Audio(u); testA.volume = .35; testA.addEventListener('loadedmetadata', () => { testA && (testA.currentTime = Math.min(+draft.song_start || 0, Math.max(0, testA.duration - 1))); }, { once: true }); testA.play().catch(() => {}); testA.onended = () => { testA = null; drawSong(); }; drawSong(); };
+    const auto = el('input', { type: 'checkbox', checked: songAuto() }); auto.onchange = () => { try { localStorage.setItem('xodos-song-auto', auto.checked ? 'on' : 'off'); } catch {} };
+    songBox.replaceChildren(
+      el('h3', { class: 'section-title', text: '🎵 Música do perfil' }),
+      el('p', { class: 'muted', style: 'margin:-4px 0 0;font-size:12px', text: 'Toca baixinho quando alguém abre o seu perfil, e para quando fecha. Arquivo de áudio (mp3, m4a, ogg…) até 8 MB.' }),
+      el('div', { class: 'upload-row' },
+        el('button', { type: 'button', class: 'btn small', text: has ? 'Trocar música' : 'Escolher música', onclick: pickSong }),
+        has ? el('button', { type: 'button', class: 'btn small ghost', text: testA ? '⏹ Parar' : '▶ Ouvir', onclick: test }) : null,
+        has ? el('button', { type: 'button', class: 'btn small ghost', text: 'Tirar música', onclick: () => { stopTest(); files.song = null; draft.song_path = null; draft.song_title = null; draft.song_start = 0; drawSong(); drawCard(); } }) : null),
+      has ? field('Nome que aparece no perfil', title) : null,
+      has ? field('Começar em (minuto:segundo)', start) : null,
+      el('label', { class: 'check-row' }, auto, el('span', { text: 'Tocar sozinho quando eu abrir o perfil de alguém' })));
+  };
+  drawSong();
   const err = el('div', { class: 'err' });
   const save = el('button', { class: 'btn primary', text: 'Salvar perfil' });
   save.onclick = async () => {
@@ -1475,12 +1537,20 @@ function profileEditor() {
         }
         else if (draft[col] === null && me[col]) { upd[col] = null; old.push(me[col]); }
       }
+      if (files.song) {
+        busy(save, true, 'Enviando a música…'); const ty = audioType(files.song);
+        const path = `${st.uid}/song-${uuid()}.${AUDIO_EXT[ty] || 'mp3'}`; const { error } = await sb.storage.from('profiles').upload(path, files.song, { contentType: ty, cacheControl: '31536000' }); if (error) throw error;
+        upd.song_path = path; if (me.song_path) old.push(me.song_path);
+      } else if (!draft.song_path && me.song_path) { upd.song_path = null; old.push(me.song_path); }
+      const hasSong = files.song || draft.song_path;
+      upd.song_title = hasSong ? (String(draft.song_title || '').trim().slice(0, 80) || null) : null; upd.song_start = hasSong ? Math.max(0, Math.min(3600, +draft.song_start || 0)) : 0;
+      stopTest();
       busy(save, true, 'Salvando…');
       const { error } = await sb.from('profiles').update(upd).eq('id', st.uid);
       if (error) throw error;
       if (old.length) sb.storage.from('profiles').remove(old);
       Object.assign(me, upd); Object.assign(st.me, upd); renderAll(); toast('✨ Perfil salvo! Todo mundo já vê a novidade.');
-      files.avatar = files.banner = null;
+      files.avatar = files.banner = files.song = null; drawSong();
       save.classList.add('saved'); busy(save, true, '✓ Salvo!'); setTimeout(() => { save.classList.remove('saved'); busy(save, false, 'Salvar perfil'); }, 2200); saved = true;
     } catch (e) { err.textContent = /duplicate|unique/i.test(e.message || '') ? 'Esse nome de usuário já existe.' : 'Não deu para salvar: ' + (e.message || e); }
     if (!saved) busy(save, false, 'Salvar perfil');
@@ -1494,7 +1564,7 @@ function profileEditor() {
       el('button', { class: 'btn small ghost', text: 'Tirar banner', onclick: () => { files.banner = null; draft.banner_path = null; refresh(); } })),
     el('p', { class: 'muted', style: 'margin:0;font-size:13px', text: 'Foto e banner aceitam GIF animado (até 8 MB).' }),
     field('Nome de exibição', inp('display_name', 32)), field('Nome de usuário', inp('username', 24)),
-    field('Pronomes', inp('pronouns', 40)), field('Status', inp('status', 80)), field('Sobre mim', inp('bio', 300, true)), custom, err, save));
+    field('Pronomes', inp('pronouns', 40)), field('Status', inp('status', 80)), field('Sobre mim', inp('bio', 300, true)), songBox, custom, err, save));
 }
 function accountPanel() {
   const cur = el('input', { class: 'input', type: 'password', autocomplete: 'current-password' });
@@ -2451,7 +2521,7 @@ function subscribeDb() {
       if (n.id === st.uid && !n.approved) return location.reload();
       const cur = st.profiles.get(n.id) || {};
       ['avatar_path', 'banner_path'].forEach(k => { if (cur[k] !== n[k]) urlCache.delete('profiles/' + cur[k]); });
-      st.profiles.set(n.id, Object.assign(cur, { id: n.id, username: n.username, display_name: n.display_name, status: n.status, bio: n.bio, avatar_path: n.avatar_path, banner_path: n.banner_path, role: n.role, approved: n.approved, current_key_id: n.current_key_id, created_at: n.created_at, pronouns: n.pronouns, style: n.style, medals: n.medals }));
+      st.profiles.set(n.id, Object.assign(cur, { id: n.id, username: n.username, display_name: n.display_name, status: n.status, bio: n.bio, avatar_path: n.avatar_path, banner_path: n.banner_path, role: n.role, approved: n.approved, current_key_id: n.current_key_id, created_at: n.created_at, pronouns: n.pronouns, style: n.style, medals: n.medals, song_path: n.song_path, song_title: n.song_title, song_start: n.song_start }));
       if (n.id === st.uid) Object.assign(st.me, st.profiles.get(n.id));
       renderAll();
     })
