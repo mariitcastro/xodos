@@ -110,11 +110,32 @@ function chime(freqs) {
 
 /* links de arquivos (privados, com validade) */
 const urlCache = new Map();
+// links das fotos ficam guardados no aparelho por ~50 min: ao abrir o app de novo, as fotos aparecem na hora (e vêm do cache do navegador)
+const URL_STORE = 'xodos-urls';
+(() => { try { const o = JSON.parse(localStorage.getItem(URL_STORE) || '{}'), now = Date.now(); for (const [k, v] of Object.entries(o)) if (v && v.exp > now + 60e3) urlCache.set(k, { p: Promise.resolve(v.u), exp: v.exp }); } catch {} })();
+let urlSaveT = 0;
+function rememberUrl(k, u, exp) {
+  urlCache.set(k, { p: Promise.resolve(u), exp });
+  clearTimeout(urlSaveT); urlSaveT = setTimeout(() => { try { const o = {}, now = Date.now(); for (const [kk, v] of urlCache) if (v.u && v.exp > now) o[kk] = { u: v.u, exp: v.exp }; localStorage.setItem(URL_STORE, JSON.stringify(o)); } catch {} }, 800);
+  urlCache.get(k).u = u;
+}
+// pede os links de todas as fotos de uma vez só (em vez de uma por uma)
+async function prefetchAvatars() {
+  const now = Date.now(), need = [];
+  for (const p of st.profiles.values()) for (const path of [p.avatar_path]) if (path && !(urlCache.get('profiles/' + path) && urlCache.get('profiles/' + path).exp > now)) need.push(path);
+  for (let i = 0; i < need.length; i += 100) {
+    try {
+      const { data } = await sb.storage.from('profiles').createSignedUrls(need.slice(i, i + 100), 3600);
+      (data || []).forEach(r => { if (r && r.signedUrl && r.path) rememberUrl('profiles/' + r.path, r.signedUrl, Date.now() + 50 * 60e3); });
+    } catch {}
+  }
+}
 function signedUrl(bucket, path) {
   const k = bucket + '/' + path, c = urlCache.get(k);
   if (c && c.exp > Date.now()) return c.p;
-  const p = sb.storage.from(bucket).createSignedUrl(path, 3600).then(r => r.data ? r.data.signedUrl : null).catch(() => null);
-  urlCache.set(k, { p, exp: Date.now() + 50 * 60e3 }); return p;
+  const exp = Date.now() + 50 * 60e3;
+  const p = sb.storage.from(bucket).createSignedUrl(path, 3600).then(r => { const u = r.data ? r.data.signedUrl : null; if (u && bucket === 'profiles') rememberUrl(k, u, exp); return u; }).catch(() => null);
+  urlCache.set(k, { p, exp }); return p;
 }
 
 /* ---------------- personalização do perfil (como no Discord) ---------------- */
@@ -460,6 +481,7 @@ async function loadProfiles() {
   const { data } = await sb.from('profiles').select('id,username,display_name,status,bio,avatar_path,banner_path,role,approved,current_key_id,created_at,pronouns,style');
   st.profiles = new Map((data || []).map(p => [p.id, p]));
   const me = st.profiles.get(st.uid); if (me) Object.assign(st.me, me);
+  await Promise.race([prefetchAvatars(), new Promise(r => setTimeout(r, 1500))]); // não segura a abertura do app se a internet estiver lenta
 }
 async function loadServers() {
   const [{ data: sv }, { data: sm }] = await Promise.all([sb.from('servers').select('*').order('created_at'), sb.from('server_members').select('*')]);
@@ -1246,6 +1268,10 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 9, date: '06/12/2026', title: 'Fotos mais rápidas ⚡', items: [
+    ['🖼️', 'As fotos de perfil aparecem bem mais rápido ao abrir o app'],
+    ['📦', 'Foto nova fica levinha antes de enviar: sobe rapidinho e todo mundo vê na hora'],
+    ['✅', 'Ao salvar o perfil, o botão mostra "Enviando a foto…" e depois "✓ Salvo!"']] },
   { id: 8, date: '06/12/2026', title: 'As 4 estações 🌸☀️🍂❄️', items: [
     ['🎨', 'Temas novos: Primavera, Verão, Outono e Inverno (em Configurações → Aparência)'],
     ['🖼️', 'Molduras da foto: coroa de flores com borboletas, sol e hibisco, folhas de outono com bolotinha, e gorro com cachecol'],
@@ -1298,6 +1324,20 @@ function newsNudge() {
     el('button', { class: 'btn primary', text: 'Ver', onclick: () => { bar.remove(); openSettings('novidades'); } }),
     el('button', { class: 'icon-btn', 'aria-label': 'Depois', onclick: () => { bar.remove(); markNewsSeen(); } }, icon('i-x')));
   document.body.append(bar);
+}
+// deixa a foto leve antes de enviar (GIF animado fica como está): sobe rapidinho e todo mundo vê mais rápido
+async function shrinkImage(file, max) {
+  if (!file || file.type === 'image/gif' || !/^image\//.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size < 400e3) { bmp.close && bmp.close(); return file; }
+    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * scale); cv.height = Math.round(bmp.height * scale);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close && bmp.close();
+    const blob = await new Promise(r => cv.toBlob(r, 'image/webp', .88)) || await new Promise(r => cv.toBlob(r, 'image/jpeg', .9));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + (blob.type === 'image/webp' ? '.webp' : '.jpg'), { type: blob.type });
+  } catch { return file; }
 }
 function profileEditor() {
   const me = st.profiles.get(st.uid);
@@ -1362,22 +1402,30 @@ function profileEditor() {
     const u = String(draft.username || '').trim().toLowerCase();
     if (!/^[a-z0-9_.]{2,24}$/.test(u)) return err.textContent = 'Nome de usuário: só letras minúsculas, números, ponto e _ (2 a 24).';
     if (!String(draft.display_name || '').trim()) return err.textContent = 'Escreva um nome de exibição.';
-    busy(save, true, 'Salvando…');
+    busy(save, true, 'Salvando…'); let saved = false;
     try {
       const sty = styleOf({ style: draft.style }), cleanStyle = { font: sty.font, eff: sty.eff, c1: sty.c1, c2: sty.c2, deco: sty.deco, frame: sty.frame, fx: sty.fx }; if (draft.style.p && draft.style.a) { cleanStyle.p = sty.p; cleanStyle.a = sty.a; }
       const upd = { display_name: draft.display_name.trim(), username: u, status: (draft.status || '').trim(), bio: (draft.bio || '').trim(), pronouns: (draft.pronouns || '').trim().slice(0, 40), style: cleanStyle }, old = [];
       for (const kind of ['avatar', 'banner']) {
         const col = kind + '_path';
-        if (files[kind]) { const path = `${st.uid}/${kind}-${uuid()}.${extOf(files[kind])}`; const { error } = await sb.storage.from('profiles').upload(path, files[kind], { contentType: files[kind].type }); if (error) throw error; upd[col] = path; if (me[col]) old.push(me[col]); }
+        if (files[kind]) {
+          busy(save, true, kind === 'avatar' ? 'Enviando a foto…' : 'Enviando o banner…');
+          const f = await shrinkImage(files[kind], kind === 'avatar' ? 512 : 1600);
+          const path = `${st.uid}/${kind}-${uuid()}.${extOf(f)}`; const { error } = await sb.storage.from('profiles').upload(path, f, { contentType: f.type, cacheControl: '31536000' }); if (error) throw error;
+          urlCache.set('profiles/' + path, { p: Promise.resolve(URL.createObjectURL(f)), exp: Date.now() + 50 * 60e3 }); // a sua foto nova aparece na hora, sem esperar baixar
+          upd[col] = path; if (me[col]) old.push(me[col]);
+        }
         else if (draft[col] === null && me[col]) { upd[col] = null; old.push(me[col]); }
       }
+      busy(save, true, 'Salvando…');
       const { error } = await sb.from('profiles').update(upd).eq('id', st.uid);
       if (error) throw error;
       if (old.length) sb.storage.from('profiles').remove(old);
-      Object.assign(me, upd); Object.assign(st.me, upd); renderAll(); toast('Perfil salvo!');
+      Object.assign(me, upd); Object.assign(st.me, upd); renderAll(); toast('✨ Perfil salvo! Todo mundo já vê a novidade.');
       files.avatar = files.banner = null;
+      save.classList.add('saved'); busy(save, true, '✓ Salvo!'); setTimeout(() => { save.classList.remove('saved'); busy(save, false, 'Salvar perfil'); }, 2200); saved = true;
     } catch (e) { err.textContent = /duplicate|unique/i.test(e.message || '') ? 'Esse nome de usuário já existe.' : 'Não deu para salvar: ' + (e.message || e); }
-    busy(save, false, 'Salvar perfil');
+    if (!saved) busy(save, false, 'Salvar perfil');
   };
   refresh();
   return el('div', { class: 'pe-grid' }, el('aside', { class: 'pe-preview' }, el('div', { class: 'label', text: 'Prévia' }), preview), el('div', { class: 'field pe-form', style: 'gap:14px' },
