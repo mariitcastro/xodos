@@ -1634,15 +1634,25 @@ function applyTheme(t) {
   try { localStorage.setItem('xodos-theme', t); } catch {}
   const m = document.querySelector('meta[name="theme-color"]');
   if (m) m.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#17111a');
+  syncSnow();
+}
+const snowOn = () => { try { return localStorage.getItem('xodos-snow') !== 'off'; } catch { return true; } };
+function syncSnow() {
+  const want = currentTheme() === 'natal' && snowOn(), cur = document.querySelector('.snowfall');
+  if (want && !cur && document.body) document.body.append(el('div', { class: 'snowfall', 'aria-hidden': 'true' }, el('i', { class: 's1' }), el('i', { class: 's2' })));
+  else if (!want && cur) cur.remove();
 }
 function themePanel() {
-  const opts = [['light', 'Rosinha 🎀', 'Clarinho, com corações e lacinhos'], ['dark', 'Noite rosa 🌙', 'Escurinho e aconchegante'], ['auto', 'Automático', 'Segue o seu aparelho']];
+  const opts = [['light', 'Rosinha 🎀', 'Clarinho, com corações e lacinhos'], ['dark', 'Noite rosa 🌙', 'Escurinho e aconchegante'], ['natal', 'Natalino 🎄', 'Neve, luzinhas e gorrinho do Papai Noel'], ['auto', 'Automático', 'Segue o seu aparelho']];
   const grid = el('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Tema' });
-  const draw = () => grid.replaceChildren(...opts.map(([k, name, desc]) => el('button', { class: 'theme-opt' + (currentTheme() === k ? ' active' : ''), role: 'radio', 'aria-checked': String(currentTheme() === k), onclick: () => { applyTheme(k); draw(); } },
+  const snow = el('input', { type: 'checkbox' }); snow.checked = snowOn();
+  snow.onchange = () => { try { localStorage.setItem('xodos-snow', snow.checked ? 'on' : 'off'); } catch {} syncSnow(); };
+  const snowRow = el('label', { class: 'snow-toggle' }, snow, '❄️ Neve caindo na tela');
+  const draw = () => { snowRow.hidden = currentTheme() !== 'natal'; grid.replaceChildren(...opts.map(([k, name, desc]) => el('button', { class: 'theme-opt' + (currentTheme() === k ? ' active' : ''), role: 'radio', 'aria-checked': String(currentTheme() === k), onclick: () => { applyTheme(k); draw(); } },
     el('div', { class: 'theme-prev ' + k, 'aria-hidden': 'true' }, el('i', { class: 'r' }), el('i', { class: 's' }), el('div', { class: 'c' }, el('span'), el('span'), el('span'))),
-    el('b', { text: name }), el('small', { text: desc }))));
+    el('b', { text: name }), el('small', { text: desc })))); };
   draw();
-  return el('div', { class: 'field', style: 'gap:14px' }, el('h3', { class: 'section-title', text: 'Tema' }), grid,
+  return el('div', { class: 'field', style: 'gap:14px' }, el('h3', { class: 'section-title', text: 'Tema' }), grid, snowRow,
     el('p', { class: 'muted', style: 'margin:0;font-size:13px', text: 'A escolha fica salva neste aparelho.' }));
 }
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (currentTheme() === 'auto') applyTheme('auto'); });
