@@ -2090,6 +2090,7 @@ function joinLobby() {
     .on('broadcast', { event: 'sig' }, ({ payload }) => { if (V.peer && V.peer.handle) V.peer.handle(payload); })
     .subscribe(status => { if (status === 'SUBSCRIBED') track(); });
 }
+const oldWarned = new Set();
 let presenceRaf = 0, presenceShown = {}, lobbyBad = 0, lobbyFixing = false;
 // se a conexão em tempo real cair e não voltar sozinha, refaz; e confere se eu continuo aparecendo para os outros
 async function healLobby(now) {
@@ -2118,7 +2119,7 @@ function refreshPresence() {
   if (V.room) for (const [key, call] of V.calls) {
     if (!key.endsWith(':voice') || !call.peerConnection || call.peerConnection.connectionState !== 'connected') continue;
     const uid = key.split(':')[0];
-    if (!next[uid] || next[uid].room !== V.room) { const prev = st.presence[uid] && st.presence[uid].room === V.room ? st.presence[uid] : {}; next[uid] = { ...prev, ...(next[uid] || {}), room: V.room, peer: call.peer }; }
+    if (!next[uid] || next[uid].room !== V.room) { const prev = st.presence[uid] && st.presence[uid].room === V.room ? st.presence[uid] : {}; next[uid] = { ...prev, ...(next[uid] || {}), room: V.room, peer: call.peer, v: 2 }; }
   }
   st.presence = next; st.online = new Set(Object.keys(next));
 }
@@ -2126,6 +2127,10 @@ function onPresenceSync() {
       refreshPresence();
       const before = V.room ? new Set(Object.entries(presenceShown).filter(([u, p]) => p.room === V.room && u !== st.uid).map(([u]) => u)) : null;
       presenceShown = { ...st.presence };
+      if (V.room) for (const [u, p] of Object.entries(st.presence)) { // versão antiga não conversa com a nova: avisa
+        if (u === st.uid || p.room !== V.room || !p.peer || p.v || oldWarned.has(u)) continue;
+        oldWarned.add(u); toast(nameOf(u) + ' está com o Xodó\'S desatualizado e não vai te ver nem ouvir. Peça para fechar o app de vez e abrir de novo.');
+      }
       if (before && V.room) {
         const now = new Set(Object.entries(st.presence).filter(([u, p]) => p.room === V.room && u !== st.uid).map(([u]) => u));
         if ([...now].some(u => !before.has(u))) chime([523, 784]);
@@ -2143,7 +2148,7 @@ function watchingList() {
   const mini = document.querySelector('#mini video[data-uid]'); if (mini) return [mini.dataset.uid];
   return [];
 }
-function track() { if (!st.lobby) return; const watch = watchingList(); V.lastWatch = watch.join(','); st.lobby.track({ room: V.room, peer: V.room ? V.peerId : null, muted: V.muted, deaf: V.deaf, sharing: !!V.screen, cam: !!V.cam, watch }); }
+function track() { if (!st.lobby) return; const watch = watchingList(); V.lastWatch = watch.join(','); st.lobby.track({ v: 2, room: V.room, peer: V.room ? V.peerId : null, muted: V.muted, deaf: V.deaf, sharing: !!V.screen, cam: !!V.cam, watch }); }
 function trackWatch() { if (V.room && watchingList().join(',') !== V.lastWatch) track(); }
 const viewersOf = uid => Object.entries(st.presence).filter(([u, p]) => u !== uid && p.room === V.room && (p.watch || []).includes(uid)).map(([u]) => u);
 
@@ -2663,7 +2668,20 @@ function opusMusic(sdp) {
   return re.test(sdp) ? sdp.replace(re, (all, params) => 'a=fmtp:' + pt + ' ' + params.split(';').filter(x => !/^(maxaveragebitrate|stereo|sprop-stereo|useinbandfec|usedtx)=/.test(x.trim())).concat(extra).join(';'))
     : sdp.replace(m[0], m[0] + '\r\na=fmtp:' + pt + ' ' + extra);
 }
-const screenSdp = sdp => preferH264(opusMusic(sdp));
+// a conexão começa "devagar" e vai acelerando; aqui ela já começa rápida para a tela não ficar borrada no início
+function fastStart(sdp) {
+  const lines = sdp.split(/\r\n/), mi = lines.findIndex(l => l.startsWith('m=video')); if (mi < 0) return sdp;
+  const pts = lines[mi].split(' ').slice(3);
+  const vids = pts.filter(pt => lines.some(l => new RegExp('^a=rtpmap:' + pt + ' (H264|VP8|VP9|AV1)/90000', 'i').test(l)));
+  const extra = 'x-google-start-bitrate=2500;x-google-min-bitrate=600';
+  for (const pt of vids) {
+    const fi = lines.findIndex(l => l.startsWith('a=fmtp:' + pt + ' '));
+    if (fi >= 0) { if (!/x-google-start-bitrate/.test(lines[fi])) lines[fi] += ';' + extra; }
+    else { const ri = lines.findIndex(l => l.startsWith('a=rtpmap:' + pt + ' ')); lines.splice(ri + 1, 0, 'a=fmtp:' + pt + ' ' + extra); }
+  }
+  return lines.join('\r\n');
+}
+const screenSdp = sdp => fastStart(preferH264(opusMusic(sdp)));
 async function tuneScreenSender(call) {
   const pc = call.peerConnection; if (!pc) return;
   const pr = SHARE_PRESETS[V.screenPreset] || SHARE_PRESETS.game;
