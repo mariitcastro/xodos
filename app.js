@@ -95,6 +95,12 @@ function extOf(file) { return { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/
 
 /* sons curtinhos */
 let actx;
+// navegadores como o Brave bloqueiam som automático: qualquer toque/tecla libera tudo que estava parado
+function unblockMedia() {
+  if (actx && actx.state !== 'running') actx.resume().catch(() => {});
+  document.querySelectorAll('audio, video').forEach(m => { if (m.srcObject && m.paused) m.play().catch(() => {}); });
+}
+['pointerdown', 'keydown', 'touchend'].forEach(ev => document.addEventListener(ev, unblockMedia, { capture: true, passive: true }));
 function ac() { if (!actx) { const C = window.AudioContext || window.webkitAudioContext; try { actx = new C({ sampleRate: 48000 }); } catch { try { actx = new C(); } catch { return null; } } } if (actx.state === 'suspended') actx.resume(); return actx; }
 function chime(freqs) {
   const a = ac(); if (!a || V.deaf) return;
@@ -2222,7 +2228,7 @@ function renderRoom() {
    Os navegadores combinam a ligação trocando mensagens pelo canal privado e autenticado "lobby".
    A imagem e a voz continuam indo direto de um aparelho para o outro (WebRTC), como antes. */
 const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' },
-  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }];
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' }];
 class Emitter {
   constructor() { this._h = {}; }
   on(ev, fn) { (this._h[ev] = this._h[ev] || []).push(fn); return this; }
@@ -2599,17 +2605,32 @@ async function toggleScreen() {
       el('button', { class: 'sheet-btn cancel', text: 'Cancelar', onclick: () => ov.remove() })));
   document.body.append(ov);
 }
+// Chrome, Edge, Brave e Opera mandam o som junto; Firefox e Safari só a imagem (e recusam o pedido de som)
+async function grabScreen(pr) {
+  const video = { frameRate: { ideal: pr.fps, max: pr.fps }, width: { ideal: pr.w, max: pr.w }, height: { ideal: pr.h, max: pr.h } };
+  if (!window.chrome) return navigator.mediaDevices.getDisplayMedia({ video });
+  try {
+    return await navigator.mediaDevices.getDisplayMedia({ video,
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 }, suppressLocalAudioPlayback: false },
+      systemAudio: 'include', windowAudio: 'system', surfaceSwitching: 'include', selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include' });
+  } catch (e) {
+    if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) throw e;
+    return navigator.mediaDevices.getDisplayMedia({ video: true });
+  }
+}
+function screenError(e) {
+  const n = e && e.name;
+  if (n === 'NotAllowedError' && /system|permission denied by system/i.test(e.message || '')) return toast('O computador bloqueou a captura de tela. No Mac: Ajustes do Sistema → Privacidade → Gravação de Tela → ative o navegador.');
+  if (n === 'NotAllowedError' || n === 'AbortError') return; // a pessoa cancelou
+  toast('Não consegui transmitir a tela (' + (n || 'erro') + '). Tente de novo ou use o Chrome/Edge.');
+}
 async function switchScreen() {
   if (!V.screen) return;
   const pr = SHARE_PRESETS[V.screenPreset] || SHARE_PRESETS.game;
   let next;
   try {
-    next = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: pr.fps, max: pr.fps }, width: { ideal: pr.w, max: pr.w }, height: { ideal: pr.h, max: pr.h } },
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 }, suppressLocalAudioPlayback: false },
-      systemAudio: 'include', windowAudio: 'system', surfaceSwitching: 'include', selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include'
-    });
-  } catch { return; }
+    next = await grabScreen(pr);
+  } catch (e) { screenError(e); return; }
   const vt = next.getVideoTracks()[0]; try { vt.contentHint = pr.hint; } catch {}
   const at = next.getAudioTracks()[0]; if (at) { try { at.contentHint = 'music'; } catch {} }
   const old = V.screen, hadAudio = !!old.getAudioTracks().length;
@@ -2636,12 +2657,8 @@ async function switchScreen() {
 async function startScreen(kind) {
   const pr = SHARE_PRESETS[kind] || SHARE_PRESETS.game;
   try {
-    V.screen = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: pr.fps, max: pr.fps }, width: { ideal: pr.w, max: pr.w }, height: { ideal: pr.h, max: pr.h } },
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 }, suppressLocalAudioPlayback: false },
-      systemAudio: 'include', windowAudio: 'system', surfaceSwitching: 'include', selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include'
-    });
-  } catch { return; }
+    V.screen = await grabScreen(pr);
+  } catch (e) { screenError(e); return; }
   V.screenPreset = kind;
   const vt = V.screen.getVideoTracks()[0];
   try { vt.contentHint = pr.hint; } catch {}
