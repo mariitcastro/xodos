@@ -2374,9 +2374,9 @@ function renderRoom() {
         el('button', { class: 'btn chat-toggle' + (V.chatOpen ? ' on' : ''), 'aria-label': 'Chat da sala', onclick: () => toggleRoomChat() }, icon('i-chat'), lbl('Chat'), el('span', { class: 'cbadge', hidden: !V.chatUnread, text: V.chatUnread })));
   const topic = here ? 'Use fone de ouvido para não fazer eco.' : people.length ? people.length + ' na sala' : 'A sala está vazia';
   const stage = el('div', { class: 'room-stage' },
-    el('div', { class: 'room' + (focusView ? ' focus-mode' : '') }, focusView, !focusView && screens.childElementCount ? screens : null, closedRow,
+    el('div', { class: 'room' + (focusView ? ' focus-mode' : screens.childElementCount ? ' stage-mode' : ''), style: screens.childElementCount ? '--n:' + screens.childElementCount : null }, focusView, !focusView && screens.childElementCount ? screens : null, closedRow,
       focusView ? null : people.length ? tiles : el('div', { class: 'empty' }, el('b', { text: 'Sala vazia' }), 'Entre e chame o pessoal.'),
-      here ? el('p', { class: 'muted', style: 'text-align:center;font-size:13px;margin:0', text: DESKTOP() ? 'Som do jogo: em Compartilhar tela, escolha a janela do jogo — vai só o som dele, ninguém se ouve ✨' : 'Som do jogo: compartilhe a JANELA do jogo com "Compartilhar áudio" marcado — vai só o som dele, sem eco da call (Chrome ou Edge no Windows).' }) : null),
+      here && !focusView && !screens.childElementCount ? el('p', { class: 'muted', style: 'text-align:center;font-size:13px;margin:0', text: DESKTOP() ? 'Som do jogo: em Compartilhar tela, escolha a janela do jogo — vai só o som dele, ninguém se ouve ✨' : 'Som do jogo: compartilhe a JANELA do jogo com "Compartilhar áudio" marcado — vai só o som dele, sem eco da call (Chrome ou Edge no Windows).' }) : null),
     bar);
   const lay = main.querySelector('.room-layout');
   if (lay && lay.dataset.room === c.id) { // só atualiza o palco: o chat (e o que você está digitando) fica intacto

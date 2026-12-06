@@ -1135,3 +1135,25 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .pcard2.themed .role-chip { color: var(--fg); background: var(--raised); }
 .pcard2.themed .pc-badge { background: var(--raised); border-color: var(--line); }
 .pcard2.themed.tone-light .pc-badge { color: #8a5a00; }
+
+/* sala com transmissão: tudo cabe na janela, sem barrinha de rolagem (a tela encolhe e as pessoas ficam numa fileira embaixo) */
+.room.stage-mode, .room.focus-mode { overflow: hidden; gap: 12px; }
+.room.stage-mode .screens { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 12px; }
+.room.stage-mode .screen { aspect-ratio: 16 / 9; height: 100%; width: auto; max-width: 100%; max-height: 100%; min-height: 0; }
+.room.stage-mode[style*="--n:2"] .screen { height: auto; width: calc(50% - 6px); }
+.room.stage-mode[style*="--n:3"] .screen, .room.stage-mode[style*="--n:4"] .screen { height: calc(50% - 6px); max-width: calc(50% - 6px); }
+.room.stage-mode .closed-screens { flex: none; }
+.room.stage-mode .tiles, .focus-strip { flex: none; display: flex; flex-wrap: nowrap; gap: 10px; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 6px; justify-content: safe center; scrollbar-width: thin; }
+.room.stage-mode .tiles > .tile { flex: none; width: 128px; padding: 10px 8px; gap: 6px; }
+.room.stage-mode .tiles > .tile .av { --s: 48px; }
+.room.stage-mode .tiles > .tile.has-cam { width: 150px; padding: 6px 6px 8px; }
+.room.stage-mode .tiles > .tile b { font-size: 13px; }
+@media (max-width: 640px) {
+  .room.stage-mode[style*="--n:2"] .screen, .room.stage-mode[style*="--n:3"] .screen, .room.stage-mode[style*="--n:4"] .screen { width: 100%; height: auto; max-width: 100%; }
+  .room.stage-mode .tiles > .tile { width: 104px; }
+}
+.room.stage-mode .screens { container-type: size; }
+.room.stage-mode .screen { height: auto; max-height: none; width: min(100%, calc(100cqh * 16 / 9)); }
+.room.stage-mode[style*="--n:2"] .screen { width: min(calc(50% - 6px), calc(100cqh * 16 / 9)); }
+.room.stage-mode[style*="--n:3"] .screen, .room.stage-mode[style*="--n:4"] .screen { height: auto; max-width: none; width: min(calc(50% - 6px), calc((50cqh - 6px) * 16 / 9)); }
+@media (max-width: 640px) { .room.stage-mode[style*="--n:2"] .screen, .room.stage-mode[style*="--n:3"] .screen, .room.stage-mode[style*="--n:4"] .screen { width: min(100%, calc((50cqh - 6px) * 16 / 9)); } }
