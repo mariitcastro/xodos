@@ -435,7 +435,9 @@ async function fetchMe() {
 async function afterLogin(session, password) {
   st.uid = session.user.id; st.email = session.user.email;
   const { data: me, error } = await fetchMe();
-  if (error || !me) { await sb.auth.signOut(); return showLogin('Conta não encontrada. Talvez ela tenha sido removida.'); }
+  // só desloga se a conta realmente não existe; outros erros (internet, banco) não devem expulsar ninguém
+  if (error && error.code !== 'PGRST116') { console.warn('fetchMe', error); return fatal(new Error('Não consegui carregar sua conta agora. Confira a internet e tente de novo.')); }
+  if (!me) { await sb.auth.signOut(); return showLogin('Conta não encontrada. Talvez ela tenha sido removida.'); }
   st.me = me;
   if (me.must_change_password) return showMustChange();
   if (!st.priv || st.priv.keyId !== me.current_key_id) {
