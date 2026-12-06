@@ -1246,6 +1246,10 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 7, date: '06/12/2026', title: 'Escolher o microfone 🎙️', items: [
+    ['▾', 'Setinha ao lado do botão Microfone, na sala: escolha qual microfone usar sem sair da call'],
+    ['🔊', 'Dali também dá para escolher por onde sai o som (fone ou caixinha)'],
+    ['🔌', 'Se o microfone escolhido for desconectado, o app troca sozinho para o padrão']] },
   { id: 6, date: '06/12/2026', title: 'Perfil no estilo Discord', items: [
     ['🪪', 'Cartão de perfil novo: sem a caixa no meio, com o texto se ajustando às cores do perfil'],
     ['💬', 'Botões compactos logo abaixo do nome (Mensagem, @ e ⋯), na cor do perfil de cada um'],
@@ -1443,7 +1447,7 @@ function saveVoiceCfg(c) { try { localStorage.setItem('xodos-voice', JSON.string
 const canPickOutput = () => 'setSinkId' in HTMLMediaElement.prototype;
 function micConstraints(c) {
   const hq = c.mode === 'hq';
-  return { deviceId: c.input ? { ideal: c.input } : undefined, echoCancellation: hq ? false : c.echo, noiseSuppression: c.noise, autoGainControl: hq ? false : c.agc,
+  return { deviceId: c.input ? { exact: c.input } : undefined, echoCancellation: hq ? false : c.echo, noiseSuppression: c.noise, autoGainControl: hq ? false : c.agc,
     channelCount: hq ? { ideal: 2 } : { ideal: 1 }, sampleRate: { ideal: 48000 }, sampleSize: { ideal: 16 } };
 }
 // microfone → volume → (portão de sensibilidade) → saída processada que vai para a chamada
@@ -1471,6 +1475,10 @@ async function getMicRaw(c) {
   try { return await navigator.mediaDevices.getUserMedia({ audio: micConstraints(c) }); }
   catch (e) {
     if (e.name === 'NotAllowedError' || e.name === 'SecurityError') throw e;
+    if (c.input) { // o microfone escolhido não está ligado agora: usa o padrão, mas com as mesmas configurações
+      toast('Não achei o microfone escolhido, usando o padrão do aparelho 🎙️');
+      try { return await navigator.mediaDevices.getUserMedia({ audio: micConstraints({ ...c, input: '' }) }); } catch {}
+    }
     return await navigator.mediaDevices.getUserMedia({ audio: true }); // tenta o microfone padrão, sem exigências
   }
 }
@@ -1613,6 +1621,36 @@ async function swapMic() {
   if (old && old.raw !== next.raw) old.raw.getTracks().forEach(t => t.stop());
   if (old && old.ns) old.ns.destroy();
 }
+// escolher o microfone (e a saída de som) rapidinho, pela setinha ao lado do botão Microfone
+async function listDevices(kind) {
+  let list = []; try { list = await navigator.mediaDevices.enumerateDevices(); } catch {}
+  return list.filter(d => d.kind === kind && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
+    .map((d, i) => ({ id: d.deviceId, name: (d.label || (kind === 'audioinput' ? 'Microfone ' : 'Saída ') + (i + 1)).replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '') }));
+}
+async function micPicker() {
+  const c = voiceCfg(), mics = await listDevices('audioinput');
+  const cur = mics.some(m => m.id === c.input) ? c.input : '';
+  const pick = (id, name) => { const n = voiceCfg(); n.input = id; saveVoiceCfg(n); V.cfg = n; if (V.room) swapMic(); toast('🎙️ Microfone: ' + name); };
+  const acts = [{ label: (cur === '' ? '✓ ' : '') + 'Padrão do aparelho', icon: 'i-mic', run: () => pick('', 'padrão do aparelho') },
+    ...mics.map(m => ({ label: (cur === m.id ? '✓ ' : '') + m.name, icon: 'i-mic', run: () => pick(m.id, m.name) }))];
+  if (canPickOutput()) acts.push({ label: 'Saída de som (fone/caixinha)…', icon: 'i-speaker', run: outputPicker });
+  acts.push({ label: 'Mais ajustes de voz…', icon: 'i-gear', run: openVoiceSettings });
+  actionSheet(mics.length ? 'Qual microfone usar?' : 'Qual microfone usar? (os nomes aparecem depois que você permite o microfone)', acts);
+}
+async function outputPicker() {
+  const c = voiceCfg(), outs = await listDevices('audiooutput');
+  const cur = outs.some(m => m.id === c.output) ? c.output : '';
+  const pick = (id, name) => { const n = voiceCfg(); n.output = id; saveVoiceCfg(n); V.cfg = n; applyOutput(); toast('🔊 Som saindo em: ' + name); };
+  actionSheet('Por onde sair o som da call?', [{ label: (cur === '' ? '✓ ' : '') + 'Padrão do aparelho', icon: 'i-speaker', run: () => pick('', 'padrão do aparelho') },
+    ...outs.map(m => ({ label: (cur === m.id ? '✓ ' : '') + m.name, icon: 'i-speaker', run: () => pick(m.id, m.name) }))]);
+}
+// tirou o microfone escolhido (ex.: desconectou o fone) no meio da call: troca para o padrão sozinho
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', async () => {
+  const c = voiceCfg(); if (!V.room || !c.input) return;
+  const mics = await listDevices('audioinput');
+  if (!mics.some(m => m.id === c.input) && V.mic && V.mic.getAudioTracks().every(t => t.readyState === 'ended')) swapMic();
+  else if (mics.some(m => m.id === c.input) && V.chain && V.chain.raw && V.chain.raw.getAudioTracks().some(t => t.getSettings && t.getSettings().deviceId !== c.input)) swapMic(); // o escolhido voltou
+});
 function voicePanel() {
   let c = voiceCfg(), test = null, raf = 0;
   const box = el('div', { class: 'field', style: 'gap:14px' });
@@ -2458,7 +2496,8 @@ function renderRoom() {
   const bar = here
     ? el('div', { class: 'room-bar' },
         (V.cfg || voiceCfg()).ptt ? el('button', { class: 'btn ptt-btn' + (V.pttDown ? ' on' : ''), 'aria-label': 'Segure para falar', onpointerdown: e => { e.preventDefault(); setPtt(true); }, onpointerup: () => setPtt(false), onpointerleave: () => setPtt(false), onpointercancel: () => setPtt(false), oncontextmenu: e => e.preventDefault() }, icon('i-mic'), lbl(V.pttDown ? 'Falando…' : 'Segure para falar')) : null,
-        el('button', { class: 'btn' + (V.muted ? ' on' : ''), onclick: toggleMute }, icon(V.muted ? 'i-mic-off' : 'i-mic'), lbl(V.muted ? 'Microfone mudo' : 'Microfone')),
+        el('div', { class: 'btn-split' }, el('button', { class: 'btn' + (V.muted ? ' on' : ''), onclick: toggleMute }, icon(V.muted ? 'i-mic-off' : 'i-mic'), lbl(V.muted ? 'Microfone mudo' : 'Microfone')),
+          el('button', { class: 'btn caret' + (V.muted ? ' on' : ''), 'aria-label': 'Escolher microfone', title: 'Escolher microfone', onclick: micPicker }, '▾')),
         el('button', { class: 'btn' + (V.deaf ? ' on' : ''), onclick: toggleDeaf }, icon(V.deaf ? 'i-head-off' : 'i-head'), lbl(V.deaf ? 'Som desligado' : 'Som')),
         el('button', { class: 'btn' + (V.cam ? ' on' : ''), 'aria-label': V.cam ? 'Desligar câmera' : 'Ligar câmera', onclick: toggleCam }, icon(V.cam ? 'i-cam-off' : 'i-cam'), lbl(V.cam ? 'Desligar câmera' : 'Câmera')),
         V.cam && /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ? el('button', { class: 'btn', 'aria-label': 'Trocar câmera', onclick: flipCam }, icon('i-swap'), lbl('Virar câmera')) : null,
