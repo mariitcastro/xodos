@@ -155,7 +155,8 @@ const DECOS = { '': { label: 'Nenhuma', e: '' }, laco: { label: 'Laço', e: '�
   borboleta: { label: 'Borboleta', e: '🦋' }, tulipa: { label: 'Tulipa', e: '🌷' }, sol: { label: 'Sol', e: '☀️' }, hibisco: { label: 'Hibisco', e: '🌺' },
   folha: { label: 'Folhinha', e: '🍂' }, abobora: { label: 'Abóbora', e: '🎃' }, floco: { label: 'Floco de neve', e: '❄️' }, boneco: { label: 'Boneco de neve', e: '⛄' },
   abelha: { label: 'Abelhinha', e: '🐝' }, mirtilo: { label: 'Mirtilo', e: '🫐' }, lavanda: { label: 'Lavanda', e: '🪻' },
-  dino: { label: 'Dino pescoçudo', e: '🦕' }, rex: { label: 'Rex', e: '🦖' }, ovo: { label: 'Ovinho', e: '🥚' } };
+  dino: { label: 'Pescoçudo', img: 'bronto' }, rex: { label: 'Rex', img: 'rex' }, stego: { label: 'Estego', img: 'stego' }, trice: { label: 'Tricerátops', img: 'trice' },
+  piu: { label: 'Dino piu-piu', img: 'piu' }, ptero: { label: 'Pterossauro', img: 'ptero' }, mamae: { label: 'Mamãe e ovinhos', img: 'mamae' } };
 const FRAMES = { '': { label: 'Nenhuma' }, neon: { label: 'Neon' }, rgb: { label: 'RGB gamer' }, arcoiris: { label: 'Arco-íris' }, coracoes: { label: 'Corações' }, flores: { label: 'Florzinhas' },
   estrelas: { label: 'Estrelas' }, bolhas: { label: 'Oceano' }, neve: { label: 'Neve' }, bengala: { label: 'Natal' }, primavera: { label: 'Primavera' }, verao: { label: 'Verão' }, outono: { label: 'Outono' }, inverno: { label: 'Inverno', head: 1 }, gatinho: { label: 'Gatinho', head: 1 }, anjo: { label: 'Anjinho', head: 1 }, diabinho: { label: 'Diabinho', head: 1 }, lavanda: { label: 'Lavanda & Mirtilo' }, dino: { label: 'Dinossaurinhos' } };
 const EFFECTS = { '': { label: 'Nenhum', e: '∅' }, neve: { label: 'Neve', e: '❄️', m: 'fall' }, coracoes: { label: 'Corações', e: '💗', m: 'rise' }, brilhos: { label: 'Brilhos', e: '✨', m: 'twinkle' },
@@ -193,7 +194,7 @@ function avatarEl(p, size = 32, opts = {}) {
   d.append(label);
   if (opts.dot) d.append(el('span', { class: 'dot' + (st.online.has(uid) ? ' on' : '') }));
   const deco = p && !p.bot && size >= 22 ? styleOf(p).deco : '';
-  if (deco) { d.classList.add('has-deco'); d.append(el('span', { class: 'deco deco-' + deco, 'aria-hidden': 'true', text: DECOS[deco].e })); }
+  if (deco) { d.classList.add('has-deco'); d.append(el('span', { class: 'deco deco-' + deco + (DECOS[deco].img ? ' deco-img dimg-' + DECOS[deco].img : ''), 'aria-hidden': 'true', text: DECOS[deco].e || '' })); }
   const frame = p && !p.bot && size >= 20 ? styleOf(p).frame : '';
   if (frame) { d.classList.add('has-frame'); if (FRAMES[frame].head) d.classList.add('fr-head'); d.append(el('span', { class: 'frame fr-' + frame, 'aria-hidden': 'true' })); }
   if (p && p.bot) label.replaceWith(el('img', { src: 'kaka.svg', alt: 'Kaká' }));
@@ -1274,9 +1275,9 @@ function openSettings(tab = 'perfil') {
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
   { id: 13, date: '06/12/2026', title: 'Dinossaurinhos 🦕', items: [
-    ['🖼️', 'Moldura nova "Dinossaurinhos": um pescoçudo, um estegossauro, um rexzinho e ovinhos'],
-    ['✨', 'Efeito do perfil "Dinos" com folhinhas, ovinhos e dinos passeando'],
-    ['🎀', 'Decoração da foto: dino pescoçudo 🦕, rex 🦖 e ovinho 🥚']] },
+    ['🖼️', 'Moldura nova "Dinossaurinhos" com os desenhinhos de aquarela: pescoçudo, pterossauro, estego e rex'],
+    ['✨', 'Efeito do perfil "Dinos" com os dinossaurinhos passeando pelo cartão'],
+    ['🎀', 'Decoração da foto: 7 dinossaurinhos pra escolher, até a mamãe com os ovinhos 🥚']] },
   { id: 12, date: '06/12/2026', title: 'Atalho Alt+R ⌨️', items: [
     ['🔄', 'Aperte Alt+R para recarregar o Xodó\'S, igual no Discord'],
     ['🎙️', 'Se você estava numa sala de voz, ele volta pra sala sozinho depois de recarregar']] },
@@ -1401,7 +1402,7 @@ function profileEditor() {
       st_.eff ? el('div', { class: 'swatches' }, el('label', { class: 'pal-custom' }, st_.eff === 'gradient' ? 'Cores:' : 'Cor:', colorIn('c1', 'Cor 1'), st_.eff === 'gradient' ? colorIn('c2', 'Cor 2') : null),
         ...PALETTES.slice(0, 6).map(([a, b]) => el('button', { type: 'button', class: 'pal small', style: `background:${st_.eff === 'gradient' ? `linear-gradient(90deg,${a},${b})` : a}`, 'aria-label': 'Cores do nome', onclick: () => { draft.style.c1 = a; draft.style.c2 = b; refresh(); } }))) : null,
       el('h3', { class: 'section-title', text: '🎀 Decoração da foto' }),
-      el('div', { class: 'deco-grid' }, ...Object.entries(DECOS).map(([k, d]) => el('button', { type: 'button', class: 'deco-opt' + (st_.deco === k ? ' on' : ''), title: DECO_SEASON[k] || null, onclick: () => setS('deco', k) }, el('span', { class: 'deco-e', text: d.e || '∅' }), el('small', { text: d.label }), DECO_SEASON[k] ? el('i', { class: 'deco-season', text: DECO_SEASON[k] }) : null))),
+      el('div', { class: 'deco-grid' }, ...Object.entries(DECOS).map(([k, d]) => el('button', { type: 'button', class: 'deco-opt' + (st_.deco === k ? ' on' : ''), title: DECO_SEASON[k] || null, onclick: () => setS('deco', k) }, el('span', { class: 'deco-e' + (d.img ? ' deco-img dimg-' + d.img : ''), text: d.img ? '' : (d.e || '∅') }), el('small', { text: d.label }), DECO_SEASON[k] ? el('i', { class: 'deco-season', text: DECO_SEASON[k] }) : null))),
       el('h3', { class: 'section-title', text: '🖼️ Moldura da foto' }),
       el('p', { class: 'muted', style: 'margin:-4px 0 0;font-size:12px', text: 'Aparece em volta da sua foto em todo lugar: chat, salas, lista de membros.' }),
       el('div', { class: 'frame-grid' }, ...Object.entries(FRAMES).map(([k, f]) => el('button', { type: 'button', class: 'frame-opt' + (st_.frame === k ? ' on' : ''), onclick: () => setS('frame', k) },
