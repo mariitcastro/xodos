@@ -1297,7 +1297,6 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 
 /* ---------------- dinossaurinhos (desenhos que a Mafer mandou) ---------------- */
 .av .fr-dino { background-image: url(assets/dinos/moldura.webp); filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .25)); }
-:is(.pc-av, .frame-opt) .fr-dino { animation: xd-bob 3s ease-in-out infinite; }
 .pc-fx.fx-dino i { background-size: 240px 240px; }
 .pc-fx.fx-dino .l1 { background-image: url(assets/dinos/fx1.webp); } .pc-fx.fx-dino .l2 { background-image: url(assets/dinos/fx2.webp); }
 .deco-img { display: inline-block; background: center / contain no-repeat; }
