@@ -1353,3 +1353,8 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .crop-row { display: flex; align-items: center; gap: 10px; width: min(280px, 72vw); }
 .crop-zoom { flex: 1; accent-color: var(--hot); }
 .crop-acts { display: flex; gap: 10px; justify-content: flex-end; width: 100%; }
+/* enquadramento do GIF */
+.av-crop { position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+.av:not(.bot):has(> .av-crop) { background: transparent; }
+.crop-live { position: absolute; max-width: none; pointer-events: none; user-select: none; }
+.crop-stage .crop-cv { position: relative; }

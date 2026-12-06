@@ -165,9 +165,17 @@ const fxLayer = k => EFFECTS[k] && k ? el('div', { class: 'pc-fx fx-' + k + ' ' 
 const DECO_SEASON = { borboleta: 'Primavera', tulipa: 'Primavera', sol: 'Verão', hibisco: 'Verão', folha: 'Outono', abobora: 'Outono', floco: 'Inverno', boneco: 'Inverno' };
 const PALETTES = [['#FF3E96', '#FF83FA'], ['#FFB3D1', '#FFE3F0'], ['#EE6AA7', '#B865F0'], ['#FF9EC4', '#FFD86B'], ['#C084FC', '#7DD3FC'], ['#FF7A9A', '#FFC2A8'], ['#F472B6', '#FDE68A'], ['#6EE7B7', '#F9A8D4']];
 const hex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : null;
+// enquadramento da foto (usado no GIF, que não pode ser cortado sem perder a animação): [largura%, altura%, esquerda%, topo%]
+const cropOk = a => Array.isArray(a) && a.length === 4 && a.every(n => typeof n === 'number' && isFinite(n)) && a[0] >= 100 && a[1] >= 100 && a[0] <= 4000 && a[1] <= 4000 && a[2] <= 0 && a[3] <= 0 && a[2] >= -4000 && a[3] >= -4000 ? a.map(n => Math.round(n * 10) / 10) : null;
+function avImg(src, ac) {
+  const im = el('img', { src, alt: '', decoding: 'async' });
+  if (!ac) return im;
+  im.style.cssText = `position:absolute;width:${ac[0]}%;height:${ac[1]}%;left:${ac[2]}%;top:${ac[3]}%;max-width:none;border-radius:0;object-fit:fill`;
+  return el('span', { class: 'av-crop' }, im);
+}
 function styleOf(p) {
   const s = (p && p.style && typeof p.style === 'object') ? p.style : {};
-  return { p: hex(s.p), a: hex(s.a), font: FONTS[s.font] ? s.font : 'padrao', eff: ['solid', 'gradient', 'glow'].includes(s.eff) ? s.eff : '', c1: hex(s.c1) || '#FF3E96', c2: hex(s.c2) || '#FF83FA', deco: DECOS[s.deco] ? s.deco : '', frame: FRAMES[s.frame] ? s.frame : '', fx: EFFECTS[s.fx] ? s.fx : '' };
+  return { p: hex(s.p), a: hex(s.a), font: FONTS[s.font] ? s.font : 'padrao', eff: ['solid', 'gradient', 'glow'].includes(s.eff) ? s.eff : '', c1: hex(s.c1) || '#FF3E96', c2: hex(s.c2) || '#FF83FA', deco: DECOS[s.deco] ? s.deco : '', frame: FRAMES[s.frame] ? s.frame : '', fx: EFFECTS[s.fx] ? s.fx : '', ac: cropOk(s.ac) };
 }
 const loadedFonts = new Set();
 function loadFont(key) {
@@ -198,7 +206,7 @@ function avatarEl(p, size = 32, opts = {}) {
   const frame = p && !p.bot && size >= 20 ? styleOf(p).frame : '';
   if (frame) { d.classList.add('has-frame'); if (FRAMES[frame].head) d.classList.add('fr-head'); d.append(el('span', { class: 'frame fr-' + frame, 'aria-hidden': 'true' })); }
   if (p && p.bot) label.replaceWith(el('img', { src: 'kaka.svg', alt: 'Kaká' }));
-  if (p && p.avatar_path) signedUrl('profiles', p.avatar_path).then(u => { if (u) label.replaceWith(el('img', { src: u, alt: '', decoding: 'async' })); });
+  if (p && p.avatar_path) { const ac = p.bot ? null : styleOf(p).ac; signedUrl('profiles', p.avatar_path).then(u => { if (u) label.replaceWith(avImg(u, ac)); }); }
   return d;
 }
 
@@ -1393,7 +1401,8 @@ function openSettings(tab = 'perfil') {
 const NEWS = [
   { id: 16, date: '07/12/2026', title: 'Zoom na foto 🔍', items: [
     ['🔍', 'Ao trocar a foto de perfil, dá pra dar zoom e arrastar pra escolher a parte que aparece'],
-    ['🖼️', 'Também tem o botão "Ajustar zoom" pra arrumar a foto que você já usa']] },
+    ['🖼️', 'Também tem o botão "Ajustar zoom" pra arrumar a foto que você já usa'],
+    ['🎞️', 'Funciona com GIF também, sem perder a animação']] },
   { id: 15, date: '07/12/2026', title: 'Música no perfil 🎵', items: [
     ['🎶', 'Agora dá pra colocar uma música no seu perfil: ela toca baixinho quando alguém abre o seu cartão'],
     ['⏱️', 'Dá pra escolher em que parte a música começa (o refrão, por exemplo)'],
@@ -1496,7 +1505,7 @@ function profileEditor() {
   const drawCard = () => {
     const p = { ...draft };
     const card = profileCard({ ...p, song_path: files.song ? 'novo' : p.song_path, avatar_path: files.avatar ? null : p.avatar_path, banner_path: files.banner ? null : p.banner_path });
-    if (files.avatar) { const av = card.querySelector('.pc-av .av span'); if (av) av.replaceWith(el('img', { src: URL.createObjectURL(files.avatar), alt: '' })); }
+    if (files.avatar) { const av = card.querySelector('.pc-av .av > span:first-child, .pc-av .av > .av-crop'); if (av) av.replaceWith(avImg(URL.createObjectURL(files.avatar), files.avatar.type === 'image/gif' ? cropOk(draft.style.ac) : null)); }
     if (files.banner) { const bn = card.querySelector('.pc-banner'); bn.style.background = ''; bn.append(el('img', { src: URL.createObjectURL(files.banner), alt: '' })); }
     preview.replaceChildren(card);
   };
@@ -1543,10 +1552,14 @@ function profileEditor() {
         el('div', { class: 'fx-box', style: st_.p && st_.a ? `background:linear-gradient(135deg,${st_.p},${st_.a})` : null }, k ? fxLayer(k) : el('span', { text: '∅' })), el('small', { text: f.e + ' ' + f.label })))));
   };
   const inp = (key, max, ta) => { const i = el(ta ? 'textarea' : 'input', { class: 'input', value: draft[key] || '', maxlength: String(max), rows: ta ? '3' : null }); i.oninput = () => { draft[key] = i.value; refresh(); }; return i; };
-  let avatarOrig = null;
-  const cropAvatar = async x => { const out = await photoCropper(x); if (out) { files.avatar = out; refresh(); } };
+  let avatarOrig = null, origRemote = false; // origRemote: GIF que já está salvo (só muda o enquadramento, sem reenviar)
+  const cropAvatar = async (x, fresh) => {
+    const gif = x.type === 'image/gif', out = await photoCropper(x, { gif, ac: gif ? cropOk(draft.style.ac) : null });
+    if (gif) { if (out) { draft.style.ac = out.ac; if (!origRemote) files.avatar = x; } else if (fresh) { files.avatar = x; draft.style.ac = null; } refresh(); }
+    else if (out) { files.avatar = out; draft.style.ac = null; refresh(); }
+  };
   const pick = kind => { const f = el('input', { type: 'file', accept: IMG_TYPES.join(',') }); f.onchange = () => { const x = f.files[0]; if (!x || !checkImage(x, 8)) return;
-    if (kind === 'avatar' && x.type !== 'image/gif') { avatarOrig = x; cropAvatar(x); } else { if (kind === 'avatar') avatarOrig = null; files[kind] = x; refresh(); } }; f.click(); };
+    if (kind === 'avatar') { avatarOrig = x; origRemote = false; if (x.type === 'image/gif') draft.style.ac = null; cropAvatar(x, true); } else { files[kind] = x; refresh(); } }; f.click(); };
   // 🎵 música do perfil (fica fora do "custom" para os campos não perderem o foco enquanto digita)
   const songBox = el('div', { class: 'field song-box', style: 'gap:10px' });
   let testA = null, testYt = null, songMode = null;
@@ -1617,7 +1630,7 @@ function profileEditor() {
     if (!String(draft.display_name || '').trim()) return err.textContent = 'Escreva um nome de exibição.';
     busy(save, true, 'Salvando…'); let saved = false;
     try {
-      const sty = styleOf({ style: draft.style }), cleanStyle = { font: sty.font, eff: sty.eff, c1: sty.c1, c2: sty.c2, deco: sty.deco, frame: sty.frame, fx: sty.fx }; if (draft.style.p && draft.style.a) { cleanStyle.p = sty.p; cleanStyle.a = sty.a; }
+      const sty = styleOf({ style: draft.style }), cleanStyle = { font: sty.font, eff: sty.eff, c1: sty.c1, c2: sty.c2, deco: sty.deco, frame: sty.frame, fx: sty.fx }; if (sty.ac && (files.avatar ? files.avatar.type === 'image/gif' : draft.avatar_path)) cleanStyle.ac = sty.ac; if (draft.style.p && draft.style.a) { cleanStyle.p = sty.p; cleanStyle.a = sty.a; }
       const upd = { display_name: draft.display_name.trim(), username: u, status: (draft.status || '').trim(), bio: (draft.bio || '').trim(), pronouns: (draft.pronouns || '').trim().slice(0, 40), style: cleanStyle }, old = [];
       for (const kind of ['avatar', 'banner']) {
         const col = kind + '_path';
@@ -1652,8 +1665,8 @@ function profileEditor() {
   return el('div', { class: 'pe-grid' }, el('aside', { class: 'pe-preview' }, el('div', { class: 'label', text: 'Prévia' }), preview), el('div', { class: 'field pe-form', style: 'gap:14px' },
     el('div', { class: 'upload-row' },
       el('button', { class: 'btn small', text: 'Trocar foto', onclick: () => pick('avatar') }),
-      el('button', { class: 'btn small ghost', text: '🔍 Ajustar zoom', onclick: async () => { if (avatarOrig) return cropAvatar(avatarOrig); if (!draft.avatar_path) return toast('Escolha uma foto primeiro 😊'); const u = await signedUrl('profiles', draft.avatar_path); if (!u) return; try { const bl = await (await fetch(u)).blob(); if (bl.type === 'image/gif') return toast('GIF animado não dá pra cortar sem perder a animação 😢'); avatarOrig = new File([bl], 'foto', { type: bl.type || 'image/png' }); cropAvatar(avatarOrig); } catch { toast('Não consegui abrir a foto agora.'); } } }),
-      el('button', { class: 'btn small ghost', text: 'Tirar foto', onclick: () => { files.avatar = null; avatarOrig = null; draft.avatar_path = null; refresh(); } }),
+      el('button', { class: 'btn small ghost', text: '🔍 Ajustar zoom', onclick: async () => { if (avatarOrig) return cropAvatar(avatarOrig); if (!draft.avatar_path) return toast('Escolha uma foto primeiro 😊'); const u = await signedUrl('profiles', draft.avatar_path); if (!u) return; try { const bl = await (await fetch(u)).blob(); avatarOrig = new File([bl], 'foto', { type: bl.type || 'image/png' }); origRemote = bl.type === 'image/gif'; cropAvatar(avatarOrig); } catch { toast('Não consegui abrir a foto agora.'); } } }),
+      el('button', { class: 'btn small ghost', text: 'Tirar foto', onclick: () => { files.avatar = null; avatarOrig = null; origRemote = false; draft.avatar_path = null; draft.style.ac = null; refresh(); } }),
       el('button', { class: 'btn small', text: 'Trocar banner', onclick: () => pick('banner') }),
       el('button', { class: 'btn small ghost', text: 'Tirar banner', onclick: () => { files.banner = null; draft.banner_path = null; refresh(); } })),
     el('p', { class: 'muted', style: 'margin:0;font-size:13px', text: 'Foto e banner aceitam GIF animado (até 8 MB).' }),
@@ -1661,7 +1674,7 @@ function profileEditor() {
     field('Pronomes', inp('pronouns', 40)), field('Status', inp('status', 80)), field('Sobre mim', inp('bio', 300, true)), songBox, custom, err, save));
 }
 // zoom e posição da foto de perfil: arrasta para mover, controle (ou rodinha do mouse / pinça) para aproximar
-function photoCropper(file) {
+function photoCropper(file, { gif = false, ac = null } = {}) {
   return new Promise(resolve => {
     const url = URL.createObjectURL(file), img = new Image(), S = 280;
     const cv = el('canvas', { class: 'crop-cv', width: String(S * 2), height: String(S * 2), 'aria-label': 'Arraste para posicionar a foto' }), g = cv.getContext('2d');
@@ -1669,7 +1682,9 @@ function photoCropper(file) {
     let z = 1, x = 0, y = 0, base = 1, done = false; // x,y = deslocamento do centro (px da imagem)
     const clamp = () => { const half = S / 2 / (base * z); const mx = Math.max(0, img.width / 2 - half), my = Math.max(0, img.height / 2 - half); x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)); };
     const draw = (ctx, size) => { const k = size / S, sc = base * z * k; ctx.clearRect(0, 0, size, size); ctx.save(); ctx.translate(size / 2, size / 2); ctx.scale(sc, sc); ctx.translate(-img.width / 2 - x, -img.height / 2 - y); ctx.drawImage(img, 0, 0); ctx.restore(); };
-    const paint = () => { clamp(); draw(g, S * 2); };
+    let paintHook = null;
+    const paint0 = () => { clamp(); draw(g, S * 2); };
+    const paint = () => paintHook ? paintHook() : paint0();
     const setZ = (nz, cx = 0, cy = 0) => { nz = Math.max(1, Math.min(4, nz)); const s0 = base * z, s1 = base * nz; x += cx / s0 - cx / s1; y += cy / s0 - cy / s1; z = nz; zoom.value = String(z); paint(); };
     zoom.oninput = () => setZ(+zoom.value);
     const pts = new Map(); let pinch = 0;
@@ -1682,6 +1697,7 @@ function photoCropper(file) {
     cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(), k = S / r.width; setZ(z * (e.deltaY < 0 ? 1.08 : 1 / 1.08), (e.clientX - r.left - r.width / 2) * k, (e.clientY - r.top - r.height / 2) * k); }, { passive: false });
     const finish = out => { if (done) return; done = true; URL.revokeObjectURL(url); close(); resolve(out); };
     const ok = el('button', { class: 'btn primary', text: 'Usar esta foto', onclick: () => {
+      if (gif) { clamp(); const side = S / (base * z), cx = img.width / 2 + x, cy = img.height / 2 + y; return finish({ ac: cropOk([img.width / side * 100, img.height / side * 100, -(cx - side / 2) / side * 100, -(cy - side / 2) / side * 100]) }); }
       const o = el('canvas', { width: '512', height: '512' }); draw(o.getContext('2d'), 512);
       const save = b => finish(b ? new File([b], 'foto.' + (b.type === 'image/webp' ? 'webp' : 'png'), { type: b.type }) : null);
       o.toBlob(b => b && b.type === 'image/webp' ? save(b) : o.toBlob(save, 'image/png'), 'image/webp', .9); } });
@@ -1691,7 +1707,16 @@ function photoCropper(file) {
       el('p', { class: 'muted', style: 'margin:0;font-size:12px;text-align:center', text: 'Arraste a foto para posicionar. Use o controle, a rodinha do mouse ou dois dedos para dar zoom.' }),
       el('div', { class: 'crop-acts' }, el('button', { class: 'btn ghost', text: 'Cancelar', onclick: () => finish(null) }), ok));
     const close = modal('Ajustar foto', body, { onClose: () => finish(null) });
-    img.onload = () => { base = S / Math.min(img.width, img.height); paint(); };
+    img.onload = () => {
+      base = S / Math.min(img.width, img.height);
+      if (ac) { const side = img.width * 100 / ac[0]; z = Math.max(1, Math.min(4, S / (base * side))); x = -ac[2] / 100 * side + side / 2 - img.width / 2; y = -ac[3] / 100 * side + side / 2 - img.height / 2; zoom.value = String(z); }
+      paint();
+      if (gif) { // mostra o GIF animado de verdade por baixo, alinhado com o quadro
+        const live = el('img', { src: url, alt: '', class: 'crop-live' }); cv.before(live); g.globalAlpha = 0;
+        const sync = () => { const sc = base * z, w = img.width * sc, h = img.height * sc; live.style.cssText = `width:${w / S * 100}%;height:${h / S * 100}%;left:${(S / 2 - (img.width / 2 + x) * sc) / S * 100}%;top:${(S / 2 - (img.height / 2 + y) * sc) / S * 100}%`; };
+        paintHook = () => { paint0(); sync(); }; sync();
+      }
+    };
     img.onerror = () => { toast('Não consegui abrir essa imagem.'); finish(null); };
     img.src = url;
   });
