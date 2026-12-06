@@ -1157,3 +1157,7 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .room.stage-mode[style*="--n:2"] .screen { width: min(calc(50% - 6px), calc(100cqh * 16 / 9)); }
 .room.stage-mode[style*="--n:3"] .screen, .room.stage-mode[style*="--n:4"] .screen { height: auto; max-width: none; width: min(calc(50% - 6px), calc((50cqh - 6px) * 16 / 9)); }
 @media (max-width: 640px) { .room.stage-mode[style*="--n:2"] .screen, .room.stage-mode[style*="--n:3"] .screen, .room.stage-mode[style*="--n:4"] .screen { width: min(100%, calc((50cqh - 6px) * 16 / 9)); } }
+
+/* com foto, some o círculo colorido de trás (evita o fiozinho cor de rosa na borda da foto) */
+.av:not(.bot):has(> img) { background: transparent; }
+.av > img { background: var(--panel); }
