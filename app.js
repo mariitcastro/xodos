@@ -2258,7 +2258,10 @@ function renderRoom() {
   if (here && V.screen) { addScreen(V.screen, 'Sua tela', true); const vw = viewersOf(st.uid); screens.lastChild.append(el('span', { class: 'watch-chip', title: vw.length ? 'Assistindo: ' + vw.map(nameOf).join(', ') : 'Ninguém assistindo ainda', text: '👀 ' + vw.length + (vw.length === 1 ? ' assistindo' : ' assistindo') })); }
   if (here) for (const [uid, s] of V.screens) if (!hiddenScreens.has(uid)) addScreen(s, 'Tela de ' + nameOf(uid), V.deaf, uid);
   const closed = here ? people.filter(([uid, p]) => uid !== st.uid && p.sharing && hiddenScreens.has(uid)) : [];
-  if (closed.length) screens.append(el('div', { class: 'closed-screens' }, ...closed.map(([uid]) => el('button', { class: 'btn small', onclick: () => openScreenView(uid) }, '📺 Ver a tela de ' + nameOf(uid)))));
+  const closedRow = closed.length ? el('div', { class: 'closed-screens', 'aria-label': 'Transmissões fechadas' }, ...closed.map(([uid]) =>
+    el('button', { class: 'closed-pill', title: 'Assistir a tela de ' + nameOf(uid), onclick: () => openScreenView(uid) },
+      avatarEl(st.profiles.get(uid), 26), el('span', { class: 'cp-name', text: nameOf(uid) }), el('span', { class: 'live', text: 'AO VIVO' }),
+      el('span', { class: 'cp-go' }, icon('i-screen'), 'Assistir')))) : null;
   const tiles = el('div', { class: 'tiles' }, people.map(([uid, p]) => {
     const other = here && uid !== st.uid;
     const camStream = here ? (uid === st.uid ? V.cam : V.cams.get(uid)) : null;
@@ -2284,7 +2287,7 @@ function renderRoom() {
         el('button', { class: 'btn chat-toggle' + (V.chatOpen ? ' on' : ''), 'aria-label': 'Chat da sala', onclick: () => toggleRoomChat() }, icon('i-chat'), lbl('Chat'), el('span', { class: 'cbadge', hidden: !V.chatUnread, text: V.chatUnread })));
   const topic = here ? 'Use fone de ouvido para não fazer eco.' : people.length ? people.length + ' na sala' : 'A sala está vazia';
   const stage = el('div', { class: 'room-stage' },
-    el('div', { class: 'room' }, screens.childElementCount ? screens : null,
+    el('div', { class: 'room' }, screens.childElementCount ? screens : null, closedRow,
       people.length ? tiles : el('div', { class: 'empty' }, el('b', { text: 'Sala vazia' }), 'Entre e chame o pessoal.'),
       here ? el('p', { class: 'muted', style: 'text-align:center;font-size:13px;margin:0', text: DESKTOP() ? 'Som do jogo: em Compartilhar tela, escolha a janela do jogo — vai só o som dele, ninguém se ouve ✨' : 'Som do jogo: compartilhe a JANELA do jogo com "Compartilhar áudio" marcado — vai só o som dele, sem eco da call (Chrome ou Edge no Windows).' }) : null),
     bar);

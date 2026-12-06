@@ -866,7 +866,12 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 /* fechar uma transmissão / reabrir */
 .screen .screen-close { position: absolute; right: 96px; top: 8px; background: rgba(0,0,0,.55); color: #fff; }
 .screen .screen-close:hover { background: rgba(200,20,90,.85); }
-.closed-screens { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 4px 0; }
+.closed-screens { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.closed-pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 6px 5px 5px; border-radius: 999px; border: 1px solid var(--line); background: var(--raised); color: var(--fg); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; max-width: 100%; transition: border-color .15s, box-shadow .15s; }
+.closed-pill:hover, .closed-pill:focus-visible { border-color: var(--hot); box-shadow: var(--glow); }
+.closed-pill .cp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
+.closed-pill .cp-go { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; background: var(--grad); color: #fff; font-size: 12px; }
+.closed-pill .cp-go svg { width: 14px; height: 14px; }
 
 /* recadinho da Kaká */
 .kaka-note { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
