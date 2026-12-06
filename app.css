@@ -1170,3 +1170,5 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .pc-ibtn:hover, .pc-acts2 .btn.primary:hover { filter: brightness(1.1); }
 .pcard2.themed.tone-dark .pc-ibtn { background: rgba(255, 255, 255, .16); }
 .pcard2.themed.tone-light .pc-ibtn { background: rgba(255, 255, 255, .6); }
+.pcard2.themed .pc-acts2 .btn.primary { background: var(--btn); color: var(--btn-fg); }
+.pcard2.themed .pc-acts2 .btn.primary svg { color: var(--btn-fg); }

@@ -1168,7 +1168,13 @@ function profileCard(p, opts = {}) {
   // perfil com cores: o texto fica escuro em cores clarinhas e branco em cores escuras (como no Discord)
   const lum = h => { const n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
   const lightCard = themed && (lum(sty.p) + lum(sty.a)) / 2 > .32;
-  return el('div', { class: 'pcard2' + (themed ? ' themed ' + (lightCard ? 'tone-light' : 'tone-dark') : ''), style: themed ? `--tp:${sty.p};--ta:${sty.a}` : null },
+  // botão na cor do perfil: a cor de destaque, ajustada para aparecer bem em cima do cartão
+  const mix = (h, to, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.substr(i, 2), 16) * (1 - t) + parseInt(to.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('');
+  let btn = themed ? sty.a : null;
+  if (btn && lightCard && lum(btn) > .3) btn = mix(btn, '#000000', .38);
+  if (btn && !lightCard && lum(btn) < .06) btn = mix(btn, '#ffffff', .3);
+  const btnFg = btn && lum(btn) > .42 ? '#1c0d1c' : '#ffffff';
+  return el('div', { class: 'pcard2' + (themed ? ' themed ' + (lightCard ? 'tone-light' : 'tone-dark') : ''), style: themed ? `--tp:${sty.p};--ta:${sty.a};--btn:${btn};--btn-fg:${btnFg}` : null },
     banner,
     el('div', { class: 'pc-top' }, el('div', { class: 'pc-av' }, avatarEl(p, 92, { dot: true })),
       p.status ? el('div', { class: 'pc-bubble', title: 'Status' }, el('span', { text: p.status })) : null,
