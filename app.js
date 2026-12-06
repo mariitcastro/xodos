@@ -2598,13 +2598,14 @@ async function toggleScreen() {
   const tips = {
     window: isMac ? 'No Mac, só vai som de uma aba do Chrome (escolha a aba e marque "Compartilhar áudio da aba"). Som de jogos e apps não vai.'
       : 'Na próxima tela escolha a aba "Janela", clique no jogo e deixe "Compartilhar áudio" marcado. Vai só o som do jogo: ninguém se ouve.',
-    system: 'Na próxima tela escolha "Tela inteira" e marque "Compartilhar áudio do sistema". Vai TODO o som do computador (inclusive Discord). ' + (ownAudioSafe() ? 'A call do Xodó\'S é tirada automaticamente.' : 'Use fone, senão quem fala na call vai se ouvir.'),
+    tab: 'Para filmes, YouTube e streaming: na próxima tela escolha a aba "Guia/Aba do Chrome", clique na aba do vídeo e marque "Compartilhar áudio da guia". Vai só o som dela: ninguém se ouve.',
+    system: '⚠️ Vai TODO o som do computador: Discord e ' + (ownAudioSafe() ? 'tudo menos a call do Xodó\'S (essa é tirada sozinha).' : 'as vozes da call também — quem fala vai se ouvir, mesmo com fone.') + ' Na próxima tela escolha "Tela inteira" e marque "Compartilhar áudio do sistema".',
     none: 'Só a imagem vai. Nenhum som do seu computador é transmitido.'
   };
   const tipEl = el('p', { class: 'vnote' });
   const modes = el('div', { class: 'share-audio', role: 'radiogroup', 'aria-label': 'Som da transmissão' });
   const drawModes = () => {
-    modes.replaceChildren(...[['window', '🎮 Só o jogo'], ['system', '🔊 Computador todo'], ['none', '🔇 Sem som']].map(([k, label]) =>
+    modes.replaceChildren(...[['window', '🎮 Só o jogo'], ['tab', '🌐 Aba do navegador'], ['system', '🔊 Computador todo'], ['none', '🔇 Sem som']].map(([k, label]) =>
       el('button', { type: 'button', class: 'chip' + (mode === k ? ' on' : ''), role: 'radio', 'aria-checked': String(mode === k), onclick: () => { mode = k; try { localStorage.setItem('xodos-share-audio', k); } catch {} drawModes(); } }, label)));
     tipEl.textContent = '🔊 ' + tips[mode];
   };
@@ -2618,17 +2619,18 @@ async function toggleScreen() {
   document.body.append(ov);
 }
 // Chrome, Edge, Brave e Opera mandam o som junto; Firefox e Safari só a imagem (e recusam o pedido de som)
-const shareAudioMode = () => { try { const m = localStorage.getItem('xodos-share-audio'); return ['window', 'system', 'none'].includes(m) ? m : 'window'; } catch { return 'window'; } };
+const shareAudioMode = () => { try { const m = localStorage.getItem('xodos-share-audio'); return ['window', 'tab', 'system', 'none'].includes(m) ? m : 'window'; } catch { return 'window'; } };
 const ownAudioSafe = () => { try { return !!navigator.mediaDevices.getSupportedConstraints().restrictOwnAudio; } catch { return false; } };
 async function grabScreen(pr) {
-  const video = { frameRate: { ideal: pr.fps, max: pr.fps }, width: { ideal: pr.w, max: pr.w }, height: { ideal: pr.h, max: pr.h } };
   const mode = shareAudioMode();
+  const video = { frameRate: { ideal: pr.fps, max: pr.fps }, width: { ideal: pr.w, max: pr.w }, height: { ideal: pr.h, max: pr.h } };
+  if (mode === 'tab') video.displaySurface = 'browser';
   if (!window.chrome || mode === 'none') return navigator.mediaDevices.getDisplayMedia({ video, audio: false });
   try {
     return await navigator.mediaDevices.getDisplayMedia({ video,
       // restrictOwnAudio: tira do som transmitido as vozes que o próprio Xodó'S está tocando (a call)
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 }, suppressLocalAudioPlayback: false, restrictOwnAudio: true },
-      systemAudio: mode === 'system' ? 'include' : 'exclude', windowAudio: mode === 'system' ? 'system' : 'window',
+      systemAudio: mode === 'system' ? 'include' : 'exclude', windowAudio: mode === 'system' ? 'system' : mode === 'tab' ? 'exclude' : 'window', preferCurrentTab: false,
       surfaceSwitching: 'include', selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include' });
   } catch (e) {
     if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) throw e;
@@ -2682,7 +2684,8 @@ async function startScreen(kind) {
   const at = V.screen.getAudioTracks()[0]; if (at) { try { at.contentHint = 'music'; } catch {} }
   const surf = (vt.getSettings && vt.getSettings().displaySurface) || '';
   if (!at && shareAudioMode() !== 'none') toast(surf === 'monitor' && shareAudioMode() === 'window' ? 'Foi sem som: para mandar só o som do jogo, compartilhe a JANELA do jogo (não a tela inteira).' : 'A transmissão foi sem som. Para o som ir, deixe "Compartilhar áudio" marcado na tela de escolha.');
-  else if (at && surf === 'monitor' && !ownAudioSafe()) toast('Atenção: está indo todo o som do computador. Quem fala na call pode se ouvir — use fone.');
+  else if (at && surf === 'monitor' && !ownAudioSafe()) toast('Atenção: está indo todo o som do computador, com as vozes da call. Para ninguém se ouvir, use "Só o jogo" ou "Aba do navegador".');
+  try { const as = at && at.getSettings ? at.getSettings() : {}; window.__xodosReport && window.__xodosReport('diag share: modo=' + shareAudioMode() + ' superficie=' + surf + ' som=' + !!at + ' tiraCall=' + ownAudioSafe() + ' restrictOwnAudio=' + as.restrictOwnAudio); } catch {}
   vt.addEventListener('ended', stopScreen);
   track(); syncCalls(); renderVoicePanel(); if (st.view && st.view.kind === 'room') renderRoom();
 }
