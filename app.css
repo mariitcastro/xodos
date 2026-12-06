@@ -1358,3 +1358,6 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .av:not(.bot):has(> .av-crop) { background: transparent; }
 .crop-live { position: absolute; max-width: none; pointer-events: none; user-select: none; }
 .crop-stage .crop-cv { position: relative; }
+/* conversas privadas: sem a lista de membros */
+@media (min-width: 1101px) { .app.dm-mode { grid-template-columns: 72px 248px minmax(0, 1fr); } }
+.app.dm-mode .members { display: none !important; }

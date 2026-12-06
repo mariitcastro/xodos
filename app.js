@@ -710,6 +710,8 @@ function renderMeBar() {
     el('button', { class: 'icon-btn', title: 'Configurações', 'aria-label': 'Configurações', onclick: () => openSettings() }, icon('i-gear')));
 }
 function renderMembers() {
+  // nas conversas privadas não aparece a lista de quem está online (como no Discord)
+  const ap = $('#app'); if (ap) { ap.classList.toggle('dm-mode', st.mode === 'dms'); if (st.mode === 'dms') ap.classList.remove('show-members'); }
   const sv = st.mode === 'server' ? curServer() : null;
   const owner = sv && !sv.is_main ? serverOwner(sv) : null;
   const all = (sv ? serverMembers(sv) : members()).slice().sort((a, b) => a.display_name.localeCompare(b.display_name, 'pt-BR'));
@@ -744,7 +746,7 @@ function topBar(...mid) {
   return el('header', { class: 'top' },
     el('button', { class: 'icon-btn menu', 'aria-label': 'Abrir menu', onclick: () => $('#app').classList.add('show-nav') }, icon('i-menu')),
     ...mid,
-    el('button', { class: 'icon-btn', title: 'Membros', 'aria-label': 'Membros', onclick: toggleMembers }, icon('i-users')));
+    st.mode === 'dms' ? null : el('button', { class: 'icon-btn', title: 'Membros', 'aria-label': 'Membros', onclick: toggleMembers }, icon('i-users')));
 }
 function toggleMembers() { const a = $('#app'); if (innerWidth > 1100) a.classList.toggle('no-members'); else a.classList.toggle('show-members'); }
 
@@ -1399,6 +1401,8 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 18, date: '07/12/2026', title: 'Privado mais reservado 🤫', items: [
+    ['💬', 'Nas conversas privadas não aparece mais a lista de quem está online']] },
   { id: 17, date: '07/12/2026', title: 'Atalho agora é Ctrl+R ⌨️', items: [
     ['🔄', 'Pra recarregar o Xodó\'S agora é Ctrl+R (no Mac, Cmd+R), e ele volta pra sala de voz sozinho']] },
   { id: 16, date: '07/12/2026', title: 'Zoom na foto 🔍', items: [
