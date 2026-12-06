@@ -2518,6 +2518,7 @@ function syncCalls() {
     if (V.screen && !hidMe && !V.calls.has(uid + ':screen-out')) startCall(uid, p.peer, 'screen', V.screen);
     if (V.cam && !V.calls.has(uid + ':cam-out')) startCall(uid, p.peer, 'cam', V.cam);
   }
+  watchScreenMissing(others);
 }
 let reconnTimer = null, reconnTries = 0;
 function reconnectPeer() {
@@ -2537,12 +2538,54 @@ function watchPc(call) {
   let t = null;
   const check = () => {
     const s = pc.connectionState || pc.iceConnectionState;
-    if (s === 'failed') { clearTimeout(t); if (V.calls.get(call._key) === call) { closeVCall(call._key); setTimeout(syncCalls, 1200); } }
+    if (s === 'failed') { clearTimeout(t); diagConn(call, 'falhou'); if (V.calls.get(call._key) === call) { closeVCall(call._key); setTimeout(syncCalls, 1200); } }
     else if (s === 'disconnected') { clearTimeout(t); t = setTimeout(() => { const s2 = pc.connectionState || pc.iceConnectionState; if ((s2 === 'disconnected' || s2 === 'failed') && V.calls.get(call._key) === call) { closeVCall(call._key); setTimeout(syncCalls, 1200); } }, 7000); }
     else if (s === 'connected') clearTimeout(t);
   };
   pc.addEventListener('connectionstatechange', check);
   pc.addEventListener('iceconnectionstatechange', check);
+}
+// diagnóstico (só dados técnicos da conexão, nada pessoal) para descobrir por que alguém não recebe uma tela/voz
+function iceTypes(sdp) { const n = { host: 0, srflx: 0, relay: 0, prflx: 0 }; (String(sdp || '').match(/ typ (host|srflx|relay|prflx)/g) || []).forEach(x => n[x.slice(5)]++); return 'h' + n.host + '/s' + n.srflx + '/r' + n.relay; }
+async function diagConn(call, why, extra) {
+  if (call._diag && call._diag[why]) return; (call._diag = call._diag || {})[why] = 1;
+  const pc = call.peerConnection; let pair = '-', bytes = 0;
+  try {
+    const r = await pc.getStats(), all = new Map(); r.forEach(x => all.set(x.id, x));
+    for (const x of all.values()) {
+      if (x.type === 'candidate-pair' && (x.selected || x.nominated) && x.state === 'succeeded') { const l = all.get(x.localCandidateId), m = all.get(x.remoteCandidateId); pair = (l && l.candidateType) + '>' + (m && m.candidateType) + (l && l.protocol ? ':' + l.protocol : '') + (l && l.relayProtocol ? '/' + l.relayProtocol : ''); }
+      if (x.type === 'inbound-rtp' && x.kind === 'video') bytes = x.bytesReceived || 0;
+    }
+  } catch {}
+  let ld = '', rd = ''; try { ld = pc.localDescription && pc.localDescription.sdp; rd = pc.remoteDescription && pc.remoteDescription.sdp; } catch {}
+  if (window.__xodosReport) window.__xodosReport('diag conn: ' + why + ' tipo=' + call._key.split(':')[1] + ' outro=' + String(call._uid || '').slice(0, 6) +
+    ' estado=' + (pc.connectionState || '?') + '/' + (pc.iceConnectionState || '?') + ' par=' + pair + ' eu=' + iceTypes(ld) + ' outro=' + iceTypes(rd) + ' bytesVideo=' + bytes + (extra ? ' ' + extra : '') + ' app=' + (DESKTOP() ? 'desktop' : 'web'));
+}
+// a tela chegou mas ficou preta/travada: avisa e tenta de novo sozinho (até 2 vezes)
+V.screenRetry = new Map();
+function watchScreenIn(call) {
+  setTimeout(() => {
+    if (V.calls.get(call._key) !== call) return;
+    if (document.visibilityState !== 'visible') { call._watchIn = 0; return; } // app escondido: confere de novo quando a tela voltar a ser mostrada
+    const v = V.screenVideos && V.screenVideos.get(call._uid);
+    if (v && v.videoWidth) { V.screenRetry.delete(call._uid); return; }
+    const n = (V.screenRetry.get(call._uid) || 0) + 1; V.screenRetry.set(call._uid, n);
+    diagConn(call, 'sem-imagem', 'tentativa=' + n + ' video=' + (v ? 'sim' : 'nao'));
+    if (n <= 2) closeVCall(call._key); // refaz a ligação da tela em silêncio
+    else toast('A tela de ' + nameOf(call._uid) + ' ainda não chegou. Se a janela que ela transmite estiver minimizada, não aparece nada; se não estiver, peça para ela transmitir de novo 💕');
+  }, 14000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) for (const c of V.calls.values()) if (c._key.endsWith('screen-in') && c._ok && c._remote && !c._watchIn) { c._watchIn = 1; watchScreenIn(c); } });
+// a pessoa está transmitindo, mas a ligação da tela nunca chegou até mim
+function watchScreenMissing(others) {
+  V.waitScreen = V.waitScreen || new Map(); const now = Date.now();
+  for (const [uid, p] of others) {
+    const want = p.sharing && !hiddenScreens.has(uid) && !V.calls.has(uid + ':screen-in');
+    if (!want) { V.waitScreen.delete(uid); continue; }
+    const since = V.waitScreen.get(uid); if (!since) { V.waitScreen.set(uid, now); continue; }
+    if (now - since > 25000 && !V.waitScreen.get(uid + ':told')) { V.waitScreen.set(uid + ':told', 1);
+      if (window.__xodosReport) window.__xodosReport('diag conn: tela-nunca-chegou outro=' + uid.slice(0, 6) + ' voz=' + (V.calls.get(uid + ':voice') ? (V.calls.get(uid + ':voice').peerConnection.connectionState) : 'nao') + ' app=' + (DESKTOP() ? 'desktop' : 'web')); }
+  }
 }
 setInterval(() => { if (V.room && V.peer && V.peer.open) syncCalls(); }, 6000); // confere a sala de tempos em tempos e refaz o que caiu
 function startCall(uid, peerId, kind, stream) {
@@ -2581,7 +2624,7 @@ function showCall(call) {
     watch(call._remote, call._uid);
     filterIncoming(call);
   } else if (call._key.endsWith('cam-in')) { V.cams.set(call._uid, call._remote); camVideo(call._uid, call._remote); if (st.view && st.view.kind === 'room') renderRoom();
-  } else if (call._key.endsWith('screen-in')) { V.screens.set(call._uid, call._remote); setupScreenAudio(call); screenVideo(call._uid, call._remote); V.miniClosed = false; if (st.view && st.view.kind === 'room') renderRoom(); else renderMini(); }
+  } else if (call._key.endsWith('screen-in')) { V.screens.set(call._uid, call._remote); setupScreenAudio(call); screenVideo(call._uid, call._remote); V.miniClosed = false; if (!call._watchIn) { call._watchIn = 1; watchScreenIn(call); } if (st.view && st.view.kind === 'room') renderRoom(); else renderMini(); }
 }
 async function filterIncoming(call) {
   if (call._proc) { if (call._proc.ns) call._proc.ns.destroy(); try { call._proc.src.disconnect(); } catch {} call._proc.keep.srcObject = null; call._proc = null; }
@@ -2697,6 +2740,7 @@ function guard(call, uid, onOk) {
       if (pc && pc.signalingState === 'closed') throw new Error('fechada');
       local = fpOf(pc && pc.localDescription && pc.localDescription.sdp); remote = fpOf(pc && pc.remoteDescription && pc.remoteDescription.sdp);
     } catch { clearInterval(t); if (V.calls.get(call._key) === call) closeVCall(call._key); return; }
+    if (!V.checks[id]) { clearInterval(t); return; } // a ligação já foi encerrada
     if (local && remote) { clearInterval(t); V.checks[id].mine = remote; st.lobby.send({ type: 'broadcast', event: 'fp', payload: { to: uid, from: st.uid, id, fp: local } }); checkFp(id); }
     else if (++n > 150 || !V.calls.has(call._key)) { clearInterval(t); if (V.calls.get(call._key) === call) closeVCall(call._key); }
   }, 200);
