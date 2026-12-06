@@ -1165,7 +1165,10 @@ function profileCard(p, opts = {}) {
   const badges = [];
   if (p.role === 'admin') badges.push(el('span', { class: 'pc-badge', title: 'Administração do Xodó\'S', text: '♛ Admin' }));
   if (p.bot) badges.push(el('span', { class: 'bot-tag', text: 'BOT' }));
-  return el('div', { class: 'pcard2' + (themed ? ' themed' : ''), style: themed ? `--tp:${sty.p};--ta:${sty.a}` : null },
+  // perfil com cores: o texto fica escuro em cores clarinhas e branco em cores escuras (como no Discord)
+  const lum = h => { const n = parseInt(h.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+  const lightCard = themed && (lum(sty.p) + lum(sty.a)) / 2 > .32;
+  return el('div', { class: 'pcard2' + (themed ? ' themed ' + (lightCard ? 'tone-light' : 'tone-dark') : ''), style: themed ? `--tp:${sty.p};--ta:${sty.a}` : null },
     banner,
     el('div', { class: 'pc-top' }, el('div', { class: 'pc-av' }, avatarEl(p, 92, { dot: true })),
       p.status ? el('div', { class: 'pc-bubble', title: 'Status' }, el('span', { text: p.status })) : null,
