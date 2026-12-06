@@ -1264,3 +1264,15 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .btn.saved, .btn.saved:disabled { background: var(--ok) !important; color: #062b16 !important; opacity: 1; animation: xd-pop .35s ease; }
 @keyframes xd-pop { 40% { transform: scale(1.04); } }
 .room.stage-mode .tiles, .focus-strip { padding-top: 12px; }
+
+/* enfeites das 4 estações */
+.av .deco-borboleta { top: -18%; right: -16%; transform: rotate(14deg); }
+.av .deco-tulipa { bottom: -10%; left: -14%; transform: rotate(-14deg); }
+.av .deco-sol { top: -18%; right: -16%; }
+.av .deco-hibisco { top: -14%; left: -14%; transform: rotate(-12deg); }
+.av .deco-folha { top: -16%; right: -14%; transform: rotate(18deg); }
+.av .deco-abobora { bottom: -10%; left: -14%; }
+.av .deco-floco { top: -16%; right: -14%; }
+.av .deco-boneco { bottom: -10%; left: -16%; transform: rotate(-8deg); }
+.deco-opt { position: relative; }
+.deco-season { position: absolute; top: 4px; right: 5px; font-style: normal; font-size: 8.5px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); opacity: .8; }
