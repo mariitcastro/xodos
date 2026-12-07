@@ -16,7 +16,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
 const st = {
   uid: null, email: '', me: null, priv: null,
   profiles: new Map(), channels: [], threads: [], giphyKey: '', servers: [], smembers: new Map(), server: null, lastView: {}, roles: [], mroles: [], mentions: new Map(),
-  view: null, mode: 'server', msgs: new Map(), plain: new Map(), unread: new Set(),
+  view: null, mode: 'server', msgs: new Map(), plain: new Map(), unread: new Set(), dmCount: new Map(),
   presence: {}, online: new Set(), lobby: null, adminUnlocked: false, db: null
 };
 const V = { cam: null, cams: new Map(), camVideos: new Map(), camFacing: 'user', pttDown: false, chatOpen: false, chatUnread: 0, lastWatch: '', screenNoAudio: new Set(), screenAudio: new Map(), screenVideos: new Map(), miniClosed: false, room: null, peer: null, peerId: null, mic: null, screen: null, muted: false, deaf: false,
@@ -102,6 +102,22 @@ function unblockMedia() {
 }
 ['pointerdown', 'keydown', 'touchend'].forEach(ev => document.addEventListener(ev, unblockMedia, { capture: true, passive: true }));
 function ac() { if (!actx) { const C = window.AudioContext || window.webkitAudioContext; try { actx = new C({ sampleRate: 48000 }); } catch { try { actx = new C(); } catch { return null; } } } if (actx.state === 'suspended') actx.resume(); return actx; }
+// sons de notificação (dá pra ligar/desligar em Configurações → Voz e áudio)
+const SOUND_DEF = { dm: true, mention: true, all: false };
+const soundCfg = () => { try { return { ...SOUND_DEF, ...(JSON.parse(localStorage.getItem('xodos-sounds') || '{}') || {}) }; } catch { return { ...SOUND_DEF }; } };
+function msgPing(kind) {
+  const c = soundCfg(); if (!c[kind] || V.deaf) return;
+  const a = ac(); if (!a) return;
+  if (a.state !== 'running') a.resume().catch(() => {});
+  const t0 = a.currentTime + .01, out = a.createGain(); out.gain.value = kind === 'mention' ? .32 : .26; out.connect(a.destination);
+  // "blup" suave em duas notas, parecido com o do Discord
+  (kind === 'mention' ? [[784, 1046], [1046, 1318]] : [[660, 880], [990, 1180]]).forEach(([f1, f2], i) => {
+    const o = a.createOscillator(), g = a.createGain(), t = t0 + i * .085; o.type = 'sine';
+    o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + .06);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(1, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .22);
+    o.connect(g).connect(out); o.start(t); o.stop(t + .25);
+  });
+}
 function chime(freqs) {
   const a = ac(); if (!a || V.deaf) return;
   freqs.forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * .09; o.frequency.value = f;
@@ -622,6 +638,13 @@ function renderRail() {
   const kids = [
     el('button', { class: 'rail-btn' + (st.mode === 'dms' ? ' active' : ''), title: 'Mensagens privadas', 'aria-label': 'Mensagens privadas', onclick: () => { st.mode = 'dms'; renderAll(); } },
       icon('i-chat'), dmUnread ? el('span', { class: 'badge', text: dmUnread }) : null),
+    // quem mandou mensagem no privado aparece aqui em cima, com a foto (igual ao Discord)
+    ...st.threads.filter(t => st.unread.has('d:' + t.id) && st.profiles.get(otherOf(t)) && !(st.view && st.view.kind === 'dm' && st.view.id === t.id))
+      .sort((a, b) => (b.last_at || b.created_at || '').localeCompare(a.last_at || a.created_at || '')).slice(0, 6).map(t => {
+        const p = st.profiles.get(otherOf(t)), n = st.dmCount.get('d:' + t.id) || 1;
+        return el('button', { class: 'rail-btn rail-dm', title: p.display_name, 'aria-label': 'Mensagem de ' + p.display_name, 'data-cu': p.id, onclick: () => setView({ kind: 'dm', id: t.id }) },
+          avatarEl(p, 48), el('span', { class: 'badge', text: n > 99 ? '99+' : n }));
+      }),
     el('hr'),
     ...st.servers.map(sv => {
       const unread = serverChannels(sv.id).some(c => st.unread.has('c:' + c.id));
@@ -766,7 +789,7 @@ function setView(v) {
   if (!v || (v.kind !== 'dm' && v.kind !== 'kaka' && !st.channels.some(c => c.id === v.id))) { v = firstChannel(); }
   if (!v) { st.view = null; renderAll(); return renderMain(); }
   if (st.me && st.me.welcomed === false && v.kind !== 'kaka') { toast('Leia e aceite as regrinhas da Kaká primeiro 💕'); v = { kind: 'kaka', id: 'kaka' }; }
-  st.view = v; st.unread.delete(vkey(v)); st.mentions.delete(vkey(v));
+  st.view = v; st.unread.delete(vkey(v)); st.mentions.delete(vkey(v)); st.dmCount.delete(vkey(v));
   $('#app').classList.remove('show-nav');
   st.mode = (v.kind === 'dm' || v.kind === 'kaka') ? 'dms' : 'server';
   if (st.mode === 'server') { const ch = st.channels.find(c => c.id === v.id); if (ch) { st.server = ch.server_id; st.lastView[ch.server_id] = v; } }
@@ -1087,12 +1110,19 @@ function addIncoming(m) {
   const v = m.thread_id ? { kind: 'dm', id: m.thread_id } : { kind: 'channel', id: m.channel_id }, k = vkey(v);
   const box = st.msgs.get(k);
   if (box) { if (box.list.some(x => x.id === m.id)) return; box.list.push(m); }
-  if (k === vkey(st.view)) { if (box) appendMessage(m); if (st.view.kind === 'room' && !V.chatOpen && authorOf(m) !== st.uid) { V.chatUnread++; updateChatBadge(); chime([880]); } }
-  else if (authorOf(m) !== st.uid) {
+  const mine = authorOf(m) === st.uid, sv = m.channel_id ? serverOf(m.channel_id) : null;
+  const pingKind = mine || m.kind === 'join' ? null : m.thread_id ? 'dm' : (mentionsMe(m.content, sv, m.author_id) || repliesToMe(m)) ? 'mention' : 'all';
+  if (k === vkey(st.view)) {
+    if (box) appendMessage(m);
+    if (st.view.kind === 'room' && !V.chatOpen && !mine) { V.chatUnread++; updateChatBadge(); msgPing(pingKind === 'all' ? 'all' : pingKind); }
+    else if (pingKind && (document.hidden || !document.hasFocus())) msgPing(pingKind); // conversa aberta, mas o app está em segundo plano
+  }
+  else if (!mine) {
     st.unread.add(k);
-    const sv = m.channel_id ? serverOf(m.channel_id) : null;
-    if (m.channel_id && m.kind !== 'join' && (mentionsMe(m.content, sv, m.author_id) || repliesToMe(m))) { st.mentions.set(k, (st.mentions.get(k) || 0) + 1); chime([988, 1319, 988]); }
-    else if (m.thread_id) chime([880, 1175]);
+    if (m.thread_id) st.dmCount.set(k, (st.dmCount.get(k) || 0) + 1);
+    if (m.thread_id) { const t = st.threads.find(x => x.id === m.thread_id); if (t) t.last_at = m.created_at || new Date().toISOString(); }
+    if (pingKind === 'mention' && m.channel_id) st.mentions.set(k, (st.mentions.get(k) || 0) + 1);
+    if (pingKind) msgPing(pingKind);
     renderRail(); renderSide(); updateTitle();
   }
 }
@@ -1488,6 +1518,11 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 27, date: '07/12/2026', title: 'Apito e fotos de mensagem 🔔', items: [
+    ['🔔', 'Novo som de mensagem: apita quando alguém te manda mensagem no privado ou te marca, mesmo com o app minimizado'],
+    ['🖼️', 'Quem te mandou mensagem no privado aparece com a foto lá em cima, na barra dos servidores, com o número de mensagens (igual ao Discord)'],
+    ['🎚️', 'Escolha quais sons quer em Configurações → Voz e áudio → Sons de notificação'],
+    ['🎙️', 'Trocar de microfone no meio da call não deixa mais o som picotado']] },
   { id: 26, date: '07/12/2026', title: 'Botão direito 🖱️', items: [
     ['🖱️', 'Clique com o botão direito em alguém (lista de membros, nome ou foto no chat, conversas, ligação) pra ver o perfil, mandar mensagem, ligar, mencionar, ajustar o volume e copiar o nome'],
     ['💬', 'Botão direito numa mensagem: responder, copiar o texto ou apagar'],
@@ -2191,6 +2226,12 @@ function voicePanel() {
       canPickOutput() ? field('Saída de som (fone, caixinha…)', selOut) : el('p', { class: 'muted', style: 'margin:0;font-size:13px', text: 'Neste navegador a saída de som é escolhida pelo próprio aparelho (por exemplo, conectando o fone).' }),
       el('div', { class: 'field' }, el('span', { class: 'label', text: 'Teste' }), meter, el('div', { class: 'upload-row' }, testBtn, hearBtn),
         el('small', { class: 'muted', text: 'A barra fica rosa quando o seu som passa para a chamada. O tracinho é a sensibilidade. Com fone, "Ouvir minha voz" mostra como os outros te ouvem, já com a limpeza.' })),
+      el('h3', { class: 'section-title', text: 'Sons de notificação' }),
+      ...[['dm', 'Mensagem no privado 💌', 'Apita quando alguém te manda mensagem no privado.'], ['mention', 'Quando me marcam', 'Apita quando alguém te menciona ou responde você num servidor.'], ['all', 'Toda mensagem nos servidores', 'Apita a cada mensagem nova nos canais (pode ficar barulhento).']].map(([k, title, desc]) => {
+        const cb = el('input', { type: 'checkbox', checked: !!soundCfg()[k] });
+        cb.onchange = () => { const n = soundCfg(); n[k] = cb.checked; try { localStorage.setItem('xodos-sounds', JSON.stringify(n)); } catch {} if (cb.checked) msgPing(k); };
+        return el('label', { class: 'check' }, cb, el('span', {}, el('b', { text: title }), el('br'), el('small', { class: 'muted', text: desc })));
+      }),
       el('h3', { class: 'section-title', text: 'Modo de áudio' }),
       el('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Modo de áudio' },
         modeOpt('voice', '🗣️ Voz', 'Melhor sem fone. Tira eco e ruído, mas no celular o som fica com cara de ligação.'),

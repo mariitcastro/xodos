@@ -1466,3 +1466,9 @@ body.resizing iframe, body.resizing video { pointer-events: none; }
 .vp-split { display: inline-flex; align-items: center; }
 .vp-split .icon-btn:first-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
 .icon-btn.vp-caret { width: 18px; min-width: 18px; padding: 0; font-size: 11px; border-top-left-radius: 4px; border-bottom-left-radius: 4px; margin-left: 1px; }
+/* fotos de quem mandou mensagem no privado, no topo da barra de servidores */
+.rail-btn.rail-dm { background: none; padding: 0; }
+.rail-btn.rail-dm > .av, .rail-btn.rail-dm .av-wrap { width: 48px; height: 48px; }
+.rail-btn.rail-dm .av { border-radius: 50%; transition: border-radius .15s; }
+.rail-btn.rail-dm:hover .av { border-radius: 16px; }
+.rail-btn.rail-dm .deco, .rail-btn.rail-dm .frame { display: none; }
