@@ -698,8 +698,8 @@ function renderVoicePanel() {
     el('div', { class: 'row' },
       el('button', { class: 'icon-btn' + (V.muted ? ' on' : ''), title: 'Microfone', 'aria-label': 'Microfone', onclick: toggleMute }, icon(V.muted ? 'i-mic-off' : 'i-mic')),
       el('button', { class: 'icon-btn' + (V.deaf ? ' on' : ''), title: 'Som', 'aria-label': 'Som', onclick: toggleDeaf }, icon(V.deaf ? 'i-head-off' : 'i-head')),
-      dmTo ? null : el('button', { class: 'icon-btn' + (V.cam ? ' on' : ''), title: 'Câmera', 'aria-label': 'Câmera', onclick: toggleCam }, icon(V.cam ? 'i-cam-off' : 'i-cam')),
-      dmTo ? null : el('button', { class: 'icon-btn' + (V.screen ? ' on' : ''), title: 'Compartilhar tela', 'aria-label': 'Compartilhar tela', onclick: toggleScreen }, icon('i-screen')),
+      el('button', { class: 'icon-btn' + (V.cam ? ' on' : ''), title: 'Câmera', 'aria-label': 'Câmera', onclick: toggleCam }, icon(V.cam ? 'i-cam-off' : 'i-cam')),
+      el('button', { class: 'icon-btn' + (V.screen ? ' on' : ''), title: 'Compartilhar tela', 'aria-label': 'Compartilhar tela', onclick: toggleScreen }, icon('i-screen')),
       V.screen ? el('button', { class: 'icon-btn', title: 'Trocar tela', 'aria-label': 'Trocar tela', onclick: switchScreen }, icon('i-swap')) : null,
       V.screen ? el('button', { class: 'icon-btn q-btn', title: 'Qualidade da transmissão', 'aria-label': 'Qualidade da transmissão', onclick: openShareQuality }, 'HD') : null,
       el('button', { class: 'icon-btn', title: 'Configurar voz', 'aria-label': 'Configurar voz', onclick: openVoiceSettings }, icon('i-gear')))));
@@ -1407,6 +1407,10 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 24, date: '07/12/2026', title: 'Ligação no privado completa 🎥', items: [
+    ['🎥', 'Agora dá pra ligar a câmera e compartilhar a tela nas ligações do privado'],
+    ['🎙️', 'Os mesmos controles da sala de voz: escolher o microfone, apertar pra falar, som, qualidade da tela e configurações de áudio'],
+    ['🔒', 'Continua só entre vocês dois']] },
   { id: 23, date: '07/12/2026', title: 'Qualidade da transmissão e cargos 📺', items: [
     ['📺', 'Ao transmitir a tela, escolha a resolução (480p, 720p, 1080p ou Original) e os FPS (15, 30 ou 60), igual ao Discord'],
     ['⚙️', 'Dá pra trocar a qualidade no meio da transmissão pelo botão HD'],
@@ -1956,7 +1960,7 @@ function volumeSheet(uid, kind) {
   const draw = () => { pct.textContent = cur.mute ? 'Silenciado' : Math.round(cur.v * 100) + '%'; range.disabled = cur.mute; };
   range.oninput = () => { const ctx = ac(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); for (const cl of V.calls.values()) if (cl._uid === uid) cl._boostTried = false; cur = { ...cur, v: +range.value / 100 }; setVol(kind, uid, cur); draw(); };
   mute.onchange = () => { cur = { ...cur, mute: mute.checked }; setVol(kind, uid, cur); draw(); };
-  const close = () => { ov.remove(); if (st.view && st.view.kind === 'room') renderRoom(); renderSide(); };
+  const close = () => { ov.remove(); refreshRoomView(); renderSide(); };
   const ov = el('div', { class: 'overlay sheet-ov', onclick: e => { if (e.target === ov) close(); } },
     el('div', { class: 'sheet vol-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Volume' },
       el('div', { class: 'vol-head' }, avatarEl(p, 40), el('div', {}, el('b', { text: kind === 'stream' ? 'Transmissão de ' + name : name }), el('small', { class: 'muted', text: (kind === 'stream' ? 'Volume da tela compartilhada, só para você' : 'Volume da voz, só para você') + ((V.cfg || voiceCfg()).bgSafe && kind !== 'stream' ? '. Com "som em segundo plano" ligado, não passa de 100%.' : '') })), pct),
@@ -2063,7 +2067,7 @@ function voicePanel() {
   testBtn.onclick = () => test ? stopTest() : startTest();
   const toggleBg = () => { const cb = el('input', { type: 'checkbox', checked: !!c.bgSafe });
     cb.onchange = () => { c.bgSafe = cb.checked; saveVoiceCfg(c); V.cfg = c;
-      if (V.room) { swapMic(); refreshIncoming(); for (const call of V.calls.values()) if (call._key && call._key.endsWith('screen-in') && call._remote) setupScreenAudio(call); if (st.view && st.view.kind === 'room') renderRoom(); }
+      if (V.room) { swapMic(); refreshIncoming(); for (const call of V.calls.values()) if (call._key && call._key.endsWith('screen-in') && call._remote) setupScreenAudio(call); refreshRoomView(); }
       if (test) startTest(); draw(); };
     return el('label', { class: 'check' }, cb, el('span', {}, el('b', { text: 'Modo segundo plano 📱' }), el('br'),
       el('small', { class: 'muted', text: 'Deixa a call funcionando quando você sai do app. Desliga a IA de ruído e o volume acima de 100%, porque o celular corta esses recursos fora do app.' }))); };
@@ -2098,8 +2102,8 @@ function voicePanel() {
       c.gateAuto ? null : range(-90, -10, 1, c.gate, v => v + ' dB', v => { c.gate = v; saveVoiceCfg(c); V.cfg = c; meterThr.style.left = ((v + 90) / 90 * 100) + '%'; }),
       el('h3', { class: 'section-title', text: 'Modo do microfone' }),
       el('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Modo do microfone' },
-        el('button', { type: 'button', class: 'theme-opt' + (!c.ptt ? ' active' : ''), role: 'radio', 'aria-checked': String(!c.ptt), onclick: () => { c.ptt = false; saveVoiceCfg(c); V.cfg = c; applyMic(); draw(); if (st.view && st.view.kind === 'room') renderRoom(); } }, el('b', { text: '🗣️ Detecção de voz' }), el('small', { text: 'O microfone manda som quando você fala.' })),
-        el('button', { type: 'button', class: 'theme-opt' + (c.ptt ? ' active' : ''), role: 'radio', 'aria-checked': String(!!c.ptt), onclick: () => { c.ptt = true; saveVoiceCfg(c); V.cfg = c; applyMic(); draw(); if (st.view && st.view.kind === 'room') renderRoom(); } }, el('b', { text: '🎙️ Apertar para falar' }), el('small', { text: 'O microfone só liga enquanto você segura uma tecla ou o botão.' }))),
+        el('button', { type: 'button', class: 'theme-opt' + (!c.ptt ? ' active' : ''), role: 'radio', 'aria-checked': String(!c.ptt), onclick: () => { c.ptt = false; saveVoiceCfg(c); V.cfg = c; applyMic(); draw(); refreshRoomView(); } }, el('b', { text: '🗣️ Detecção de voz' }), el('small', { text: 'O microfone manda som quando você fala.' })),
+        el('button', { type: 'button', class: 'theme-opt' + (c.ptt ? ' active' : ''), role: 'radio', 'aria-checked': String(!!c.ptt), onclick: () => { c.ptt = true; saveVoiceCfg(c); V.cfg = c; applyMic(); draw(); refreshRoomView(); } }, el('b', { text: '🎙️ Apertar para falar' }), el('small', { text: 'O microfone só liga enquanto você segura uma tecla ou o botão.' }))),
       c.ptt ? el('div', { class: 'ptt-key-row' }, el('span', { text: 'Tecla:' }), el('kbd', { text: c.pttLabel || 'V' }),
         el('button', { type: 'button', class: 'btn small', text: 'Trocar tecla', onclick: e => { const b = e.currentTarget; b.textContent = 'Aperte a tecla…'; window.__pttCapture = true;
           const h = ev => { ev.preventDefault(); window.__pttCapture = false; document.removeEventListener('keydown', h, true); if (ev.code !== 'Escape') { c.pttKey = ev.code; c.pttLabel = ev.key === ' ' ? 'Espaço' : (ev.key.length === 1 ? ev.key.toUpperCase() : ev.key); saveVoiceCfg(c); V.cfg = c; } draw(); };
@@ -2602,7 +2606,7 @@ function screenVideo(uid, stream) {
     v = el('video', { autoplay: true, playsinline: '', autopictureinpicture: '' });
     v.dataset.uid = uid; keepLive(v);
     try { v.autoPictureInPicture = true; } catch {}
-    v.addEventListener('leavepictureinpicture', () => { if (st.view && st.view.kind === 'room') renderRoom(); else renderMini(); trackWatch(); });
+    v.addEventListener('leavepictureinpicture', () => { refreshRoomView(); renderMini(); trackWatch(); });
     v.addEventListener('enterpictureinpicture', () => setTimeout(trackWatch, 100));
     V.screenVideos.set(uid, v);
   }
@@ -2636,7 +2640,7 @@ try { navigator.mediaSession && navigator.mediaSession.setActionHandler('enterpi
 // mini-tela dentro do Xodó'S quando você sai da sala para outro canal
 function renderMini() {
   let box = $('#mini');
-  const watching = V.room && V.screens.size && !(st.view && st.view.kind === 'room') && !V.miniClosed;
+  const watching = V.room && V.screens.size && !(st.view && st.view.kind === 'room') && !inDmCallView() && !V.miniClosed;
   const uid = watching ? [...V.screens.keys()][0] : null, v = uid && V.screenVideos.get(uid);
   if (!v || document.pictureInPictureElement === v) { if (box) box.remove(); setTimeout(trackWatch, 50); return; }
   if (!box) {
@@ -2796,7 +2800,7 @@ function onPresenceSync() {
         if (gone.length) setTimeout(() => { if (V.room && gone.some(u => !(st.presence[u] && st.presence[u].room === V.room))) chime([784, 523]); }, 10500); // só avisa se saiu de verdade
       }
       renderSide(); renderMembers(); renderMeBar(); renderVoicePanel();
-      if (st.view && st.view.kind === 'room') renderRoom();
+      refreshRoomView();
       drawDmCall();
       syncCalls();
 }
@@ -2806,12 +2810,12 @@ function closeScreenView(uid) {
   hiddenScreens.add(uid);
   if (document.pictureInPictureElement && document.pictureInPictureElement.dataset.uid === uid) document.exitPictureInPicture().catch(() => {});
   closeVCall(uid + ':screen-in');
-  track(); renderMini(); if (st.view && st.view.kind === 'room') renderRoom();
+  track(); renderMini(); refreshRoomView();
 }
-function openScreenView(uid) { hiddenScreens.delete(uid); track(); if (st.view && st.view.kind === 'room') renderRoom(); toast('Abrindo a tela de ' + nameOf(uid) + '…'); }
+function openScreenView(uid) { hiddenScreens.delete(uid); track(); refreshRoomView(); toast('Abrindo a tela de ' + nameOf(uid) + '…'); }
 function watchingList() {
   if (!V.room || !V.screens.size) return [];
-  if (st.view && st.view.kind === 'room' && st.view.id === V.room) return [...V.screens.keys()];
+  if ((st.view && st.view.kind === 'room' && st.view.id === V.room) || inDmCallView()) return [...V.screens.keys()].filter(u => !hiddenScreens.has(u));
   const pip = document.pictureInPictureElement; if (pip && pip.dataset && pip.dataset.uid) return [pip.dataset.uid];
   const mini = document.querySelector('#mini video[data-uid]'); if (mini) return [mini.dataset.uid];
   return [];
@@ -2824,9 +2828,27 @@ const viewersOf = uid => Object.entries(st.presence).filter(([u, p]) => u !== ui
 function openRoom(id) { setView({ kind: 'room', id }); }
 function toggleFocus(key) {
   V.focus = key && !(V.focus && V.focus.key === key) ? { key, room: st.view && st.view.id } : null;
-  if (st.view && st.view.kind === 'room') renderRoom();
+  refreshRoomView();
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && V.focus && !document.querySelector('.sheet, .modal, dialog[open]') && st.view && st.view.kind === 'room') toggleFocus(null); });
+function callControls(opts = {}) {
+  return [
+        (V.cfg || voiceCfg()).ptt ? el('button', { class: 'btn ptt-btn' + (V.pttDown ? ' on' : ''), 'aria-label': 'Segure para falar', onpointerdown: e => { e.preventDefault(); setPtt(true); }, onpointerup: () => setPtt(false), onpointerleave: () => setPtt(false), onpointercancel: () => setPtt(false), oncontextmenu: e => e.preventDefault() }, icon('i-mic'), lbl(V.pttDown ? 'Falando…' : 'Segure para falar')) : null,
+        el('div', { class: 'btn-split' }, el('button', { class: 'btn' + (V.muted ? ' on' : ''), onclick: toggleMute }, icon(V.muted ? 'i-mic-off' : 'i-mic'), lbl(V.muted ? 'Microfone mudo' : 'Microfone')),
+          el('button', { class: 'btn caret' + (V.muted ? ' on' : ''), 'aria-label': 'Escolher microfone', title: 'Escolher microfone', onclick: micPicker }, '▾')),
+        el('button', { class: 'btn' + (V.deaf ? ' on' : ''), onclick: toggleDeaf }, icon(V.deaf ? 'i-head-off' : 'i-head'), lbl(V.deaf ? 'Som desligado' : 'Som')),
+        el('button', { class: 'btn' + (V.cam ? ' on' : ''), 'aria-label': V.cam ? 'Desligar câmera' : 'Ligar câmera', onclick: toggleCam }, icon(V.cam ? 'i-cam-off' : 'i-cam'), lbl(V.cam ? 'Desligar câmera' : 'Câmera')),
+        V.cam && /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ? el('button', { class: 'btn', 'aria-label': 'Trocar câmera', onclick: flipCam }, icon('i-swap'), lbl('Virar câmera')) : null,
+        el('button', { class: 'btn' + (V.screen ? ' on' : ''), onclick: toggleScreen }, icon('i-screen'), lbl(V.screen ? 'Parar tela' : 'Compartilhar tela')),
+        V.screen ? el('button', { class: 'btn', 'aria-label': 'Trocar tela', onclick: switchScreen }, icon('i-swap'), lbl('Trocar tela')) : null,
+        V.screen ? el('button', { class: 'btn q-btn', 'aria-label': 'Qualidade da transmissão', onclick: openShareQuality }, el('b', { class: 'q-hd', text: 'HD' }), lbl('Qualidade')) : null,
+        opts.chat ? el('button', { class: 'btn chat-toggle' + (V.chatOpen ? ' on' : ''), 'aria-label': 'Chat da sala', onclick: () => toggleRoomChat() }, icon('i-chat'), lbl('Chat'), el('span', { class: 'cbadge', hidden: !V.chatUnread, text: V.chatUnread })) : null,
+        el('button', { class: 'btn', 'aria-label': 'Configurar voz', onclick: openVoiceSettings }, icon('i-gear'), lbl('Áudio')),
+        el('button', { class: 'btn danger', 'aria-label': opts.dm ? 'Desligar' : 'Sair da sala', onclick: () => leaveRoom() }, icon('i-hang'), lbl(opts.dm ? 'Desligar' : 'Sair'))];
+}
+// redesenha a sala aberta (canal de voz) ou a ligação do privado
+const inDmCallView = () => !!(V.room && st.view && st.view.kind === 'dm' && 'dm:' + st.view.id === V.room);
+function refreshRoomView() { if (st.view && st.view.kind === 'room') renderRoom(); else if (st.view && st.view.kind === 'dm') drawDmCall(); }
 function renderRoom() {
   const main = $('#main'), c = st.channels.find(x => x.id === st.view.id);
   if (!c) return setView(firstChannel());
@@ -2885,19 +2907,7 @@ function renderRoom() {
       strip.childElementCount ? strip : null);
   }
   const bar = here
-    ? el('div', { class: 'room-bar' },
-        (V.cfg || voiceCfg()).ptt ? el('button', { class: 'btn ptt-btn' + (V.pttDown ? ' on' : ''), 'aria-label': 'Segure para falar', onpointerdown: e => { e.preventDefault(); setPtt(true); }, onpointerup: () => setPtt(false), onpointerleave: () => setPtt(false), onpointercancel: () => setPtt(false), oncontextmenu: e => e.preventDefault() }, icon('i-mic'), lbl(V.pttDown ? 'Falando…' : 'Segure para falar')) : null,
-        el('div', { class: 'btn-split' }, el('button', { class: 'btn' + (V.muted ? ' on' : ''), onclick: toggleMute }, icon(V.muted ? 'i-mic-off' : 'i-mic'), lbl(V.muted ? 'Microfone mudo' : 'Microfone')),
-          el('button', { class: 'btn caret' + (V.muted ? ' on' : ''), 'aria-label': 'Escolher microfone', title: 'Escolher microfone', onclick: micPicker }, '▾')),
-        el('button', { class: 'btn' + (V.deaf ? ' on' : ''), onclick: toggleDeaf }, icon(V.deaf ? 'i-head-off' : 'i-head'), lbl(V.deaf ? 'Som desligado' : 'Som')),
-        el('button', { class: 'btn' + (V.cam ? ' on' : ''), 'aria-label': V.cam ? 'Desligar câmera' : 'Ligar câmera', onclick: toggleCam }, icon(V.cam ? 'i-cam-off' : 'i-cam'), lbl(V.cam ? 'Desligar câmera' : 'Câmera')),
-        V.cam && /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ? el('button', { class: 'btn', 'aria-label': 'Trocar câmera', onclick: flipCam }, icon('i-swap'), lbl('Virar câmera')) : null,
-        el('button', { class: 'btn' + (V.screen ? ' on' : ''), onclick: toggleScreen }, icon('i-screen'), lbl(V.screen ? 'Parar tela' : 'Compartilhar tela')),
-        V.screen ? el('button', { class: 'btn', 'aria-label': 'Trocar tela', onclick: switchScreen }, icon('i-swap'), lbl('Trocar tela')) : null,
-        V.screen ? el('button', { class: 'btn q-btn', 'aria-label': 'Qualidade da transmissão', onclick: openShareQuality }, el('b', { class: 'q-hd', text: 'HD' }), lbl('Qualidade')) : null,
-        el('button', { class: 'btn chat-toggle' + (V.chatOpen ? ' on' : ''), 'aria-label': 'Chat da sala', onclick: () => toggleRoomChat() }, icon('i-chat'), lbl('Chat'), el('span', { class: 'cbadge', hidden: !V.chatUnread, text: V.chatUnread })),
-        el('button', { class: 'btn', 'aria-label': 'Configurar voz', onclick: openVoiceSettings }, icon('i-gear'), lbl('Áudio')),
-        el('button', { class: 'btn danger', 'aria-label': 'Sair da sala', onclick: () => leaveRoom() }, icon('i-hang'), lbl('Sair')))
+    ? el('div', { class: 'room-bar' }, ...callControls({ chat: true }))
     : el('div', { class: 'room-bar' }, el('button', { class: 'btn primary', disabled: V.joining === c.id, onclick: () => joinRoom(c.id) }, icon('i-speaker'), lbl(V.joining === c.id ? 'Entrando…' : 'Entrar na sala')),
         el('button', { class: 'btn chat-toggle' + (V.chatOpen ? ' on' : ''), 'aria-label': 'Chat da sala', onclick: () => toggleRoomChat() }, icon('i-chat'), lbl('Chat'), el('span', { class: 'cbadge', hidden: !V.chatUnread, text: V.chatUnread })));
   const topic = here ? 'Use fone de ouvido para não fazer eco.' : people.length ? people.length + ' na sala' : 'A sala está vazia';
@@ -3004,11 +3014,11 @@ class MiniPeer extends Emitter {
 async function joinRoom(id) {
   if (V.room === id) return isDmRoom(id) ? setView({ kind: 'dm', id: id.slice(3) }) : openRoom(id);
   if (V.joining) return toast('Calma, já estou entrando na sala…');
-  V.joining = id; if (st.view && st.view.kind === 'room') renderRoom();
+  V.joining = id; refreshRoomView();
   const slow = setTimeout(() => { if (V.joining === id) toast('Se aparecer um aviso pedindo o microfone, toque em Permitir 🎙️'); }, 6000);
   try { await joinRoomNow(id); }
   catch (e) { console.warn('joinRoom', e); toast('Não consegui entrar na sala (' + ((e && (e.name || e.message)) || 'erro') + '). Feche e abra o app e tente de novo.'); }
-  finally { clearTimeout(slow); V.joining = null; if (st.view && st.view.kind === 'room') renderRoom(); }
+  finally { clearTimeout(slow); V.joining = null; refreshRoomView(); }
 }
 async function joinRoomNow(id) {
   if (V.room) leaveRoom(true);
@@ -3041,7 +3051,7 @@ function leaveRoom(quiet) {
   if (V.screen) V.screen.getTracks().forEach(t => t.stop());
   V.chain = null; V.mic = null; V.screen = null; V.room = null; V.screens.clear(); delete meters[st.uid];
   track(); if (!quiet) chime([660, 440]);
-  renderVoicePanel(); renderSide(); drawDmCall(); if (st.view && st.view.kind === 'room') renderRoom();
+  renderVoicePanel(); renderSide(); drawDmCall(); refreshRoomView();
 }
 /* ---------------- ligação no privado: uma "sala" só das duas pessoas da conversa ---------------- */
 const isDmRoom = r => typeof r === 'string' && r.startsWith('dm:');
@@ -3095,12 +3105,23 @@ function drawDmCall() {
   const person = (p, uid, here) => el('div', { class: 'dmc-p' + (here ? '' : ' away') }, avatarEl(p, 56, { speak: true }), el('small', { text: here ? (p ? p.display_name : '') : 'chamando…' }));
   if (!mine) return box.replaceChildren(el('div', { class: 'dmc-row' }, person(op, other, true), el('div', { class: 'dmc-t' }, el('b', { text: (op ? op.display_name : 'Alguém') + ' está na ligação' }), el('small', { text: 'Entre pra conversar 💬' })),
     el('button', { class: 'btn primary', onclick: () => callDm(t.id) }, icon('i-mic'), 'Entrar')));
+  // vídeos: câmeras e telas dos dois
+  const media = el('div', { class: 'dmc-media' });
+  const full = (box2, v) => el('button', { class: 'icon-btn full', 'aria-label': 'Tela cheia', title: 'Tela cheia', onclick: () => { if (box2.requestFullscreen && document.fullscreenEnabled) box2.requestFullscreen().catch(() => v.webkitEnterFullscreen && v.webkitEnterFullscreen()); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); } }, icon('i-full'));
+  const tile = (v, label, cls, extra = []) => { const b = el('div', { class: 'dmc-v ' + cls }, v, el('span', { class: 'tag', text: label }), ...extra); b.append(full(b, v)); return b; };
+  if (V.screen) media.append(tile(selfPreview(), 'Sua tela', 'scr'));
+  const os = V.screens.get(other);
+  if (os && !hiddenScreens.has(other)) { const u = volOf('stream', other); media.append(tile(screenVideo(other, os), 'Tela de ' + nameOf(other), 'scr', [
+    el('button', { class: 'screen-vol', 'aria-label': 'Volume da transmissão', title: 'Volume da transmissão', onclick: () => volumeSheet(other, 'stream') }, icon(u.mute ? 'i-mute' : 'i-speaker'), el('span', { text: u.mute ? 'Silenciado' : Math.round(u.v * 100) + '%' })),
+    el('button', { class: 'icon-btn screen-close', 'aria-label': 'Fechar esta transmissão', title: 'Fechar esta transmissão (dá para abrir de novo)', onclick: () => closeScreenView(other) }, icon('i-x'))])); }
+  else if (pp && pp.room === r && pp.sharing && hiddenScreens.has(other)) media.append(el('button', { class: 'closed-pill', onclick: () => openScreenView(other) }, avatarEl(op, 26), el('span', { class: 'cp-name', text: nameOf(other) }), el('span', { class: 'live', text: 'AO VIVO' }), el('span', { class: 'cp-go' }, icon('i-screen'), 'Assistir')));
+  const oc = V.cams.get(other); if (oc) media.append(tile(camVideo(other, oc), nameOf(other), 'cam'));
+  if (V.cam) { const mv = camVideo(st.uid, V.cam); mv.classList.toggle('mirror', V.camFacing === 'user'); media.append(tile(mv, 'Você', 'cam')); }
   box.replaceChildren(el('div', { class: 'dmc-row' }, person(st.profiles.get(st.uid) || st.me, st.uid, true), person(op, other, theirs),
     el('div', { class: 'dmc-t' }, el('b', { text: theirs ? 'Em ligação 📞' : 'Chamando ' + (op ? op.display_name : '') + '…' }), el('small', { text: theirs ? 'Só vocês dois escutam' : 'Esperando atender' })),
-    el('div', { class: 'dmc-acts' },
-      el('button', { class: 'icon-btn' + (V.muted ? ' on' : ''), title: 'Microfone', 'aria-label': 'Microfone', onclick: () => { toggleMute(); drawDmCall(); } }, icon(V.muted ? 'i-mic-off' : 'i-mic')),
-      el('button', { class: 'icon-btn' + (V.deaf ? ' on' : ''), title: 'Som', 'aria-label': 'Som', onclick: () => { toggleDeaf(); drawDmCall(); } }, icon(V.deaf ? 'i-head-off' : 'i-head')),
-      el('button', { class: 'icon-btn hang', title: 'Desligar', 'aria-label': 'Desligar', onclick: () => leaveRoom() }, icon('i-hang')))));
+    ),
+    media.childElementCount ? media : null,
+    el('div', { class: 'room-bar dmc-bar' }, ...callControls({ dm: true })));
 }
 function syncCalls() {
   if (!V.room || !V.peer || !V.peer.open) return;
@@ -3231,8 +3252,8 @@ function showCall(call) {
     a.srcObject = call._remote; a.muted = V.deaf; applyOutput(); a.play().catch(() => toast('Toque em qualquer lugar para ouvir a sala.'));
     watch(call._remote, call._uid);
     filterIncoming(call);
-  } else if (call._key.endsWith('cam-in')) { V.cams.set(call._uid, call._remote); camVideo(call._uid, call._remote); if (st.view && st.view.kind === 'room') renderRoom();
-  } else if (call._key.endsWith('screen-in')) { V.screens.set(call._uid, call._remote); setupScreenAudio(call); screenVideo(call._uid, call._remote); V.miniClosed = false; if (!call._watchIn) { call._watchIn = 1; watchScreenIn(call); } if (st.view && st.view.kind === 'room') renderRoom(); else renderMini(); }
+  } else if (call._key.endsWith('cam-in')) { V.cams.set(call._uid, call._remote); camVideo(call._uid, call._remote); refreshRoomView();
+  } else if (call._key.endsWith('screen-in')) { V.screens.set(call._uid, call._remote); setupScreenAudio(call); screenVideo(call._uid, call._remote); V.miniClosed = false; if (!call._watchIn) { call._watchIn = 1; watchScreenIn(call); } refreshRoomView(); renderMini(); }
 }
 async function filterIncoming(call) {
   if (call._proc) { if (call._proc.ns) call._proc.ns.destroy(); try { call._proc.src.disconnect(); } catch {} call._proc.keep.srcObject = null; call._proc = null; }
@@ -3261,8 +3282,8 @@ function callClosed(call) {
   if (call._out) call._out.getTracks().forEach(t => t.stop());
   if (call._proc) { if (call._proc.ns) call._proc.ns.destroy(); try { call._proc.src.disconnect(); } catch {} call._proc.keep.srcObject = null; call._proc = null; }
   if (call._kind === 'voice') { const a = V.audios.get(call._uid); if (a) { a.srcObject = null; a.remove(); V.audios.delete(call._uid); } delete meters[call._uid]; }
-  if (call._key.endsWith('screen-in')) { V.screens.delete(call._uid); cleanupScreenAudio(call._uid); dropScreenVideo(call._uid); if (st.view && st.view.kind === 'room') renderRoom(); renderMini(); trackWatch(); }
-  if (call._key.endsWith('cam-in')) { V.cams.delete(call._uid); dropCamVideo(call._uid); if (st.view && st.view.kind === 'room') renderRoom(); }
+  if (call._key.endsWith('screen-in')) { V.screens.delete(call._uid); cleanupScreenAudio(call._uid); dropScreenVideo(call._uid); refreshRoomView(); renderMini(); trackWatch(); }
+  if (call._key.endsWith('cam-in')) { V.cams.delete(call._uid); dropCamVideo(call._uid); refreshRoomView(); }
 }
 function closeVCall(key) { const c = V.calls.get(key); if (!c) return; try { c.close(); } catch {} callClosed(c); }
 
@@ -3285,13 +3306,13 @@ async function toggleCam() {
   const vt = V.cam.getVideoTracks()[0]; try { vt.contentHint = 'motion'; } catch {}
   vt.addEventListener('ended', stopCam);
   camVideo(st.uid, V.cam);
-  track(); syncCalls(); renderVoicePanel(); if (st.view && st.view.kind === 'room') renderRoom();
+  track(); syncCalls(); renderVoicePanel(); refreshRoomView();
 }
 function stopCam() {
   if (!V.cam) return;
   V.cam.getTracks().forEach(t => t.stop()); V.cam = null; dropCamVideo(st.uid);
   for (const key of [...V.calls.keys()]) if (key.endsWith('cam-out')) closeVCall(key);
-  track(); renderVoicePanel(); if (st.view && st.view.kind === 'room') renderRoom();
+  track(); renderVoicePanel(); refreshRoomView();
 }
 async function flipCam() {
   if (!V.cam) return;
@@ -3306,7 +3327,7 @@ async function flipCam() {
     if (sender) { await sender.replaceTrack(out.getVideoTracks()[0]).catch(() => {}); if (call._out) call._out.getTracks().forEach(t => t.stop()); call._out = out; }
   }
   old.getTracks().forEach(t => t.stop());
-  camVideo(st.uid, V.cam); if (st.view && st.view.kind === 'room') renderRoom();
+  camVideo(st.uid, V.cam); refreshRoomView();
 }
 async function tuneCamSender(call) {
   const pc = call.peerConnection; if (!pc) return;
@@ -3367,11 +3388,11 @@ function checkFp(id) {
 function toggleMute() {
   if (!V.room) return;
   V.muted = !V.muted; if (!V.muted && V.deaf) { V.deaf = false; applyDeaf(); }
-  applyMic(); chime(V.muted ? [500] : [700]); track(); renderVoicePanel(); if (st.view && st.view.kind === 'room') renderRoom();
+  applyMic(); chime(V.muted ? [500] : [700]); track(); renderVoicePanel(); refreshRoomView();
 }
 function toggleDeaf() {
   if (!V.room) return;
-  V.deaf = !V.deaf; V.muted = V.deaf; applyMic(); applyDeaf(); track(); renderVoicePanel(); if (st.view && st.view.kind === 'room') renderRoom();
+  V.deaf = !V.deaf; V.muted = V.deaf; applyMic(); applyDeaf(); track(); renderVoicePanel(); refreshRoomView();
 }
 const micMuted = () => V.muted || ((V.cfg || voiceCfg()).ptt && !V.pttDown);
 function applyMic() {
@@ -3580,7 +3601,7 @@ async function switchScreen() {
   }
   old.getTracks().forEach(t => t.stop());
   if (!at && shareAudioMode() !== 'none') toast('A tela nova foi sem som. Para o som ir, deixe "Compartilhar áudio" marcado na tela de escolha.');
-  syncCalls(); track(); if (st.view && st.view.kind === 'room') renderRoom();
+  syncCalls(); track(); refreshRoomView();
   toast('Tela trocada sem cortar a transmissão ✨');
 }
 async function startScreen(kind) {
@@ -3599,7 +3620,7 @@ async function startScreen(kind) {
   try { const as = at && at.getSettings ? at.getSettings() : {}; window.__xodosReport && window.__xodosReport('diag share: modo=' + shareAudioMode() + ' superficie=' + surf + ' som=' + !!at + ' tiraCall=' + ownAudioSafe() + ' restrictOwnAudio=' + as.restrictOwnAudio); } catch {}
   vt.addEventListener('ended', stopScreen);
   refreshIncoming();
-  track(); syncCalls(); renderVoicePanel(); if (st.view && st.view.kind === 'room') renderRoom();
+  track(); syncCalls(); renderVoicePanel(); refreshRoomView();
 }
 // vídeo: prefere H.264 (codificado pela placa de vídeo, mais leve para quem joga e para o iPhone de quem assiste)
 function preferH264(sdp) {
@@ -3655,7 +3676,7 @@ function stopScreen() {
   if (!V.screen) return;
   V.screen.getTracks().forEach(t => t.stop()); V.screen = null; stopDesktopAudio(); dropSelfPreview(); refreshIncoming();
   for (const key of [...V.calls.keys()]) if (key.endsWith('screen-out')) closeVCall(key);
-  track(); renderVoicePanel(); if (st.view && st.view.kind === 'room') renderRoom();
+  track(); renderVoicePanel(); refreshRoomView();
 }
 
 /* quem está falando (bolinha verde) */

@@ -1419,3 +1419,23 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .share-audio .chip:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent); }
 .share-audio .chip.on { background: var(--hot); color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
 .share-audio .chip:focus-visible { outline: 2px solid var(--hot); outline-offset: 1px; }
+/* vídeos na ligação do privado */
+.dmc-media { display: flex; gap: 10px; height: clamp(180px, 44vh, 520px); max-width: 1100px; margin: 12px auto 0; }
+.dmc-v { position: relative; flex: 1 1 0; min-width: 0; height: 100%; border-radius: 14px; overflow: hidden; background: #000; }
+.dmc-v.scr { flex: 3 1 0; }
+.dmc-v video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.dmc-v.cam video { object-fit: cover; }
+.dmc-v video.mirror { transform: scaleX(-1); }
+.dmc-v .tag { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 8px; max-width: calc(100% - 60px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dmc-v .icon-btn.full { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.55); color: #fff; }
+.dmc-v .screen-close { position: absolute; right: 8px; top: 8px; background: rgba(0,0,0,.55); color: #fff; }
+.dmc-v .screen-vol { position: absolute; left: 8px; top: 8px; }
+.dmc-v:fullscreen { border-radius: 0; }
+.dmc-media .closed-pill { align-self: center; }
+.dmc-acts { flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .dmc-media { flex-wrap: wrap; height: auto; }
+  .dmc-v { flex: 1 1 140px; height: auto; aspect-ratio: 4 / 3; }
+  .dmc-v.scr { flex-basis: 100%; aspect-ratio: 16 / 9; }
+}
+.room-bar.dmc-bar { border-top: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 12px 0 2px; }
