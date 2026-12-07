@@ -521,14 +521,14 @@ async function loadServers() {
   const [{ data: sv }, { data: sm }] = await Promise.all([sb.from('servers').select('*').order('created_at'), sb.from('server_members').select('*')]);
   st.servers = (sv || []).sort((a, b) => (b.is_main - a.is_main) || a.created_at.localeCompare(b.created_at));
   st.smembers = new Map(); for (const m of sm || []) { if (!st.smembers.has(m.server_id)) st.smembers.set(m.server_id, []); st.smembers.get(m.server_id).push(m); }
-  if (!st.servers.some(x => x.id === st.server)) st.server = mainServer() ? mainServer().id : null;
+  if (!st.servers.some(x => x.id === st.server)) st.server = (mainServer() || st.servers[0] || {}).id || null;
 }
 const mainServer = () => st.servers.find(x => x.is_main);
 const curServer = () => st.servers.find(x => x.id === st.server) || mainServer();
 const serverChannels = sid => st.channels.filter(c => c.server_id === sid);
 const serverOwner = sv => { const m = (st.smembers.get(sv.id) || []).find(x => x.role === 'owner'); return m ? m.user_id : sv.owner_id; };
 const canManage = sv => !!sv && (sv.is_main ? isAdmin() : serverOwner(sv) === st.uid);
-const serverMembers = sv => !sv || sv.is_main ? members() : (st.smembers.get(sv.id) || []).map(m => st.profiles.get(m.user_id)).filter(Boolean);
+const serverMembers = sv => !sv ? members() : (st.smembers.get(sv.id) || []).map(m => st.profiles.get(m.user_id)).filter(p => p && p.approved);
 function serverInitials(sv) { return sv.is_main ? 'X' : sv.name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'; }
 function serverIconEl(sv) {
   const label = el('span', { text: serverInitials(sv) });
@@ -685,7 +685,7 @@ function renderSide() {
   if (!sv) { head.replaceChildren(el('b', { text: "Xodó'S" })); return list.replaceChildren(); }
   const menu = [];
   if (canManage(sv)) menu.push({ label: 'Configurações do servidor', icon: 'i-gear', run: () => openServerSettings(sv) });
-  if (!sv.is_main && serverOwner(sv) !== st.uid) menu.push({ label: 'Sair do servidor', icon: 'i-x', danger: true, run: () => leaveServer(sv) });
+  if ((sv.is_main ? !isAdmin() : serverOwner(sv) !== st.uid)) menu.push({ label: 'Sair do servidor', icon: 'i-x', danger: true, run: () => leaveServer(sv) });
   head.replaceChildren(el('b', { text: sv.name }), menu.length ? el('button', { class: 'icon-btn', title: 'Opções do servidor', 'aria-label': 'Opções do servidor', onclick: () => menu.length === 1 && canManage(sv) ? openServerSettings(sv) : actionSheet(sv.name, menu) }, icon(canManage(sv) ? 'i-gear' : 'i-menu')) : null);
   const chans = serverChannels(sv.id);
   const text = chans.filter(c => c.kind === 'text'), voice = chans.filter(c => c.kind === 'voice');
@@ -791,7 +791,7 @@ function renderMembers() {
 /* ---------------- views ---------------- */
 function setView(v) {
   if (!v || (v.kind !== 'dm' && v.kind !== 'kaka' && v.kind !== 'friends' && !st.channels.some(c => c.id === v.id))) { v = firstChannel(); }
-  if (!v) { st.view = null; renderAll(); return renderMain(); }
+  if (!v) v = { kind: 'friends', id: 'all' }; // ainda sem servidor: começa em Amigos (como no Discord)
   if (st.me && st.me.welcomed === false && v.kind !== 'kaka') { toast('Leia e aceite as regrinhas da Kaká primeiro.'); v = { kind: 'kaka', id: 'kaka' }; }
   st.view = v; st.unread.delete(vkey(v)); st.mentions.delete(vkey(v)); st.dmCount.delete(vkey(v));
   $('#app').classList.remove('show-nav');
@@ -1306,7 +1306,7 @@ function renderKaka() {
     kids.push(el('div', { class: 'msg' }, el('div', { class: 'body', text: 'Agora fica à vontade, a casa é sua. Quer começar por onde?' }),
       el('div', { class: 'media kaka-actions' },
         el('button', { class: 'btn', onclick: () => openSettings('perfil') }, 'Montar meu perfil'),
-        el('button', { class: 'btn', onclick: () => setView(firstChannel(main && main.id)) }, 'Ir para o #geral'),
+        main ? el('button', { class: 'btn', onclick: () => setView(firstChannel(main.id)) }, 'Ir para o #geral') : el('button', { class: 'btn', onclick: () => setView({ kind: 'friends', id: 'add' }) }, 'Adicionar amigos'),
         el('button', { class: 'btn', onclick: installApp }, 'Instalar o app'))));
   }
   const bottom = accepted
@@ -1535,7 +1535,7 @@ let frLastToast = 0;
 async function onFriendChange(p) {
   const row = p.new && p.new.user_a ? p.new : null;
   const before = row ? friendState(friendOther(row)) : null;
-  await loadFriends();
+  await Promise.all([loadFriends(), loadProfiles().catch(() => {})]);
   if (row && row.requester !== st.uid) {
     const other = friendOther(row), now = friendState(other);
     if (now === 'incoming' && before !== 'incoming' && Date.now() - frLastToast > 1500) { frLastToast = Date.now(); toast(nameOf(other) + ' quer ser sua amiga(o)! Veja em Amigos'); msgPing('dm'); }
@@ -1556,6 +1556,7 @@ function renderFriends() {
   const friendActsRow = p => [ib('i-chat', 'Mandar mensagem', () => startDm(p.id)), ib('i-phone', 'Ligar', async () => { const id = await startDm(p.id); if (id) callDm(id); }), ib(el('b', { text: '⋯' }), 'Mais opções', () => actionSheet(p.display_name, friendActs(p.id)))];
   const status = p => st.online.has(p.id) ? (p.status || 'Online') : 'Offline';
   const body = el('div', { class: 'fr-body' });
+  if (!st.servers.length) body.append(el('div', { class: 'fr-hello' }, el('b', { text: 'Bem-vinde ao Xodó\'S!' }), el('span', { text: 'Você ainda não está em nenhum servidor. Quando alguém te adicionar, ele aparece na barrinha da esquerda. Enquanto isso, dá pra adicionar amigos pelo nome de usuário e conversar no privado.' })));
   const empty = (emoji, txt) => el('div', { class: 'empty fr-empty' }, el('div', { class: 'fr-emoji', text: emoji }), el('span', { text: txt }));
   if (tab === 'online' || tab === 'all') {
     const list = tab === 'online' ? accepted.filter(p => st.online.has(p.id)) : accepted;
@@ -1570,21 +1571,19 @@ function renderFriends() {
     if (!incoming.length && !sent.length) body.append(empty('📭', 'Nenhum pedido pendente.'));
   } else {
     const inp = el('input', { type: 'text', placeholder: 'Digite o nome de usuário, ex.: @bia', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Nome de usuário' });
-    const go = () => {
+    const go = async () => {
       const q = inp.value.trim().replace(/^@/, '').toLowerCase(); if (!q) return;
-      const p = members().find(x => x.username.toLowerCase() === q);
-      if (!p) return toast('Não achei ninguém com esse nome de usuário.');
-      if (p.id === st.uid) return toast('Essa é você!');
-      const s = friendState(p.id);
-      if (s === 'friend') return toast('Vocês já são amigos.');
-      if (s === 'sent') return toast('Você já mandou pedido para ' + p.display_name);
-      inp.value = ''; friendRequest(p.id);
+      const { data, error } = await sb.rpc('friend_request_username', { uname: q });
+      if (error) return toast('Não deu para mandar o pedido.');
+      const msg = { not_found: 'Não achei ninguém com esse nome de usuário.', self: 'Essa é você!', friend: 'Vocês já são amigos.', sent: 'Você já mandou pedido para @' + q, pending: 'Pedido de amizade enviado para @' + q, accepted: 'Agora vocês são amigos 💖' }[data];
+      toast(msg || 'Pronto!');
+      if (data === 'pending' || data === 'accepted') { inp.value = ''; await Promise.all([loadFriends(), loadProfiles().catch(() => {})]); renderFriendsAll(); }
     };
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-    body.append(el('div', { class: 'fr-add' }, el('b', { text: 'Adicionar amigo' }), el('small', { class: 'muted', text: 'Você pode adicionar pelo nome de usuário de alguém do Xodó\'S.' }),
+    body.append(el('div', { class: 'fr-add' }, el('b', { text: 'Adicionar amigo' }), el('small', { class: 'muted', text: 'Digite o nome de usuário exato da pessoa (o que vem depois do @).' }),
       el('div', { class: 'fr-add-box' }, inp, el('button', { class: 'btn primary', onclick: go }, 'Enviar pedido'))));
     const sug = members().filter(p => p.id !== st.uid && friendState(p.id) === 'none').sort((a, b) => a.display_name.localeCompare(b.display_name, 'pt-BR'));
-    if (sug.length) { body.append(el('div', { class: 'cat' }, 'Pessoas do Xodó\'S — ' + sug.length)); sug.forEach(p => body.append(row(p, '@' + p.username, [el('button', { class: 'btn small primary', onclick: e => { e.stopPropagation(); friendRequest(p.id); } }, '+ Adicionar')]))); }
+    if (sug.length) { body.append(el('div', { class: 'cat' }, 'Pessoas dos seus servidores — ' + sug.length)); sug.forEach(p => body.append(row(p, '@' + p.username, [el('button', { class: 'btn small primary', onclick: e => { e.stopPropagation(); friendRequest(p.id); } }, '+ Adicionar')]))); }
   }
   $('#main').replaceChildren(topBar(el('div', { class: 'frd-head' }, icon('i-users'), el('h1', { text: 'Amigos' })), tabBar), body);
 }
@@ -1612,6 +1611,10 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 30, date: '07/12/2026', title: 'Cada grupo no seu cantinho', items: [
+    ['🏠', 'Quem chega no Xodó\'S começa sem servidor e entra quando alguém adiciona'],
+    ['👀', 'Você só vê quem está nos mesmos servidores que você, seus amigos e quem já conversa com você no privado'],
+    ['📨', 'Pra adicionar alguém de fora, use "Adicionar amigo" com o nome de usuário exato']] },
   { id: 29, date: '07/12/2026', title: 'Ligação no privado de cara nova', items: [
     ['📞', 'A ligação no privado ficou no estilo do Discord: fotos grandes no meio, tempo de ligação e botões redondos centralizados'],
     ['🔊', 'Dá pra aumentar ou baixar o volume da outra pessoa direto na ligação (até 200%), ou silenciar só pra você']] },
@@ -2583,9 +2586,9 @@ function refreshRoles() { clearTimeout(rolesTimer); rolesTimer = setTimeout(asyn
 function refreshServers() {
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(async () => {
-    await Promise.all([loadServers(), loadChannels()]);
+    await Promise.all([loadServers(), loadChannels(), loadProfiles().catch(() => {})]);
     renderAll();
-    if (st.view && st.view.kind !== 'dm' && st.view.kind !== 'kaka' && !st.channels.some(c => c.id === st.view.id)) { toast('Você não está mais nesse servidor.'); setView(firstChannel(st.server)); }
+    if (st.view && st.view.kind !== 'dm' && st.view.kind !== 'kaka' && st.view.kind !== 'friends' && !st.channels.some(c => c.id === st.view.id)) { toast('Você não está mais nesse servidor.'); setView(firstChannel(st.server)); }
   }, 250);
 }
 function iconPicker(current, onPick) {
@@ -2641,17 +2644,19 @@ function openChannelCreate(sv, kind = 'text') {
   close = modal('Novo canal em ' + sv.name, el('div', { class: 'field', style: 'gap:12px' }, field('Tipo', type), field('Nome', name), field('Assunto', topic), btn));
   name.focus();
 }
+// volta para o servidor principal (se a pessoa estiver nele) ou para Amigos
+function goHome() { const m = mainServer() || st.servers[0]; if (m) openServer(m.id); else setView({ kind: 'friends', id: 'all' }); }
 async function leaveServer(sv) {
   actionSheet('Sair de ' + sv.name + '? Para voltar, o dono precisa te adicionar de novo.', [{ label: 'Sim, sair', icon: 'i-x', danger: true, run: async () => {
     if (V.room && serverChannels(sv.id).some(c => c.id === V.room)) leaveRoom();
     const { error } = await sb.from('server_members').delete().eq('server_id', sv.id).eq('user_id', st.uid);
     if (error) return toast('Não deu para sair.');
-    await Promise.all([loadServers(), loadChannels()]); openServer(mainServer().id); toast('Você saiu de ' + sv.name + '.');
+    await Promise.all([loadServers(), loadChannels()]); goHome(); toast('Você saiu de ' + sv.name + '.');
   } }]);
 }
 function openServerSettings(sv, startTab) {
   const body = el('div'), tabs = el('div', { class: 'tabs' });
-  const T = sv.is_main ? { geral: 'Geral', cargos: 'Cargos', canais: 'Canais' } : { geral: 'Geral', membros: 'Membros', cargos: 'Cargos', canais: 'Canais' };
+  const T = sv.is_main ? { geral: 'Geral', membros: 'Membros', cargos: 'Cargos', canais: 'Canais' } : { geral: 'Geral', membros: 'Membros', cargos: 'Cargos', canais: 'Canais' };
   let close;
   const show = t => { tabs.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.t === t)); body.replaceChildren(srvTab(t, () => show(t))); };
   for (const [k, v] of Object.entries(T)) tabs.append(el('button', { 'data-t': k, text: v, onclick: () => show(k) }));
@@ -2683,7 +2688,7 @@ function openServerSettings(sv, startTab) {
           const { error } = await sb.from('servers').delete().eq('id', cur.id);
           if (error) return toast('Não deu para apagar.');
           if (cur.icon_path) sb.storage.from('media').remove([cur.icon_path]);
-          await Promise.all([loadServers(), loadChannels()]); close(); openServer(mainServer().id); toast('Servidor apagado.');
+          await Promise.all([loadServers(), loadChannels()]); close(); goHome(); toast('Servidor apagado.');
         };
         kids.push(el('h3', { class: 'section-title', text: 'Zona de perigo' }), el('p', { class: 'muted', style: 'margin:0;font-size:13px', text: 'Apagar o servidor apaga todos os canais e mensagens dele. Não dá para desfazer.' }), del);
       }
@@ -2697,11 +2702,11 @@ function openServerSettings(sv, startTab) {
       return el('div', { class: 'field', style: 'gap:8px' },
         el('h3', { class: 'section-title', text: `No servidor — ${inside.length}` }),
         ...inside.map(p => row(p, p.id === owner ? null : el('button', { class: 'btn small ghost', text: 'Remover', onclick: async () => {
-          const { error } = await sb.from('server_members').delete().eq('server_id', cur.id).eq('user_id', p.id); if (error) return toast('Não deu para remover.');
+          const { error } = await sb.from('server_members').delete().eq('server_id', cur.id).eq('user_id', p.id); if (error) return toast(cur.is_main ? 'Destrave o painel da administração pelo email antes (no escudo).' : 'Não deu para remover.');
           await loadServers(); renderAll(); reload(); } }))),
-        el('h3', { class: 'section-title', text: 'Adicionar pessoas do Xodó\'S' }),
+        el('h3', { class: 'section-title', text: 'Adicionar pessoas' }),
         ...(outside.length ? outside.map(p => row(p, el('button', { class: 'btn small primary', text: 'Adicionar', onclick: async () => {
-          const { error } = await sb.rpc('add_server_member', { s: cur.id, uid: p.id }); if (error) return toast('Não deu para adicionar.');
+          const { error } = await sb.rpc('add_server_member', { s: cur.id, uid: p.id }); if (error) return toast(cur.is_main ? 'Destrave o painel da administração pelo email antes (no escudo).' : 'Não deu para adicionar.');
           await loadServers(); renderAll(); toast(p.display_name + ' entrou em ' + cur.name); reload(); } })))
           : [el('p', { class: 'muted', style: 'margin:0', text: 'Todo mundo do Xodó\'S já está aqui.' })]));
     }

@@ -1585,3 +1585,4 @@ body.resizing iframe, body.resizing video { pointer-events: none; }
 .pcard2 .pc-fx { z-index: 0; }
 .pcard2 .pc-top, .pcard2 .pc-body { position: relative; z-index: 1; }
 .pcard2 > .pc-fx { -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 140px, rgba(0,0,0,.12) 215px, rgba(0,0,0,.08) 100%); mask-image: linear-gradient(to bottom, #000 0, #000 140px, rgba(0,0,0,.12) 215px, rgba(0,0,0,.08) 100%); }
+.fr-hello { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 6px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--hot) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--hot) 25%, var(--line)); font-size: 14px; } .fr-hello b { font-size: 15px; }
