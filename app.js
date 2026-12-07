@@ -701,6 +701,7 @@ function renderVoicePanel() {
       dmTo ? null : el('button', { class: 'icon-btn' + (V.cam ? ' on' : ''), title: 'Câmera', 'aria-label': 'Câmera', onclick: toggleCam }, icon(V.cam ? 'i-cam-off' : 'i-cam')),
       dmTo ? null : el('button', { class: 'icon-btn' + (V.screen ? ' on' : ''), title: 'Compartilhar tela', 'aria-label': 'Compartilhar tela', onclick: toggleScreen }, icon('i-screen')),
       V.screen ? el('button', { class: 'icon-btn', title: 'Trocar tela', 'aria-label': 'Trocar tela', onclick: switchScreen }, icon('i-swap')) : null,
+      V.screen ? el('button', { class: 'icon-btn q-btn', title: 'Qualidade da transmissão', 'aria-label': 'Qualidade da transmissão', onclick: openShareQuality }, 'HD') : null,
       el('button', { class: 'icon-btn', title: 'Configurar voz', 'aria-label': 'Configurar voz', onclick: openVoiceSettings }, icon('i-gear')))));
 }
 function renderMeBar() {
@@ -726,9 +727,10 @@ function renderMembers() {
     const inRole = rest.filter(p => (topRole(p.id, sv.id) || {}).id === r.id);
     if (!inRole.length) continue;
     rest = rest.filter(p => !inRole.includes(p));
-    kids.push(el('div', { class: 'cat' }, el('span', { class: 'role-dot', style: `--rc:${r.color}` }), `${r.name} — ${inRole.length}`), ...inRole.map(row));
+    kids.push(el('div', { class: 'cat role-cat' }, el('span', {}, el('span', { class: 'role-dot', style: `--rc:${r.color}` }), `${r.name} — ${inRole.length}`)), ...inRole.map(row));
   }
-  kids.push(el('div', { class: 'cat' }, `Online — ${rest.length}`), ...rest.map(row), el('div', { class: 'cat' }, `Offline — ${off.length}`), ...off.map(row));
+  if (rest.length) kids.push(el('div', { class: 'cat' }, `Online — ${rest.length}`), ...rest.map(row));
+  if (off.length) kids.push(el('div', { class: 'cat' }, `Offline — ${off.length}`), ...off.map(row));
   $('#members').replaceChildren(...kids);
 }
 
@@ -1405,6 +1407,11 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 23, date: '07/12/2026', title: 'Qualidade da transmissão e cargos 📺', items: [
+    ['📺', 'Ao transmitir a tela, escolha a resolução (480p, 720p, 1080p ou Original) e os FPS (15, 30 ou 60), igual ao Discord'],
+    ['⚙️', 'Dá pra trocar a qualidade no meio da transmissão pelo botão HD'],
+    ['👑', 'Na lista de membros, quem tem cargo aparece embaixo do cargo, e não mais em "Online"'],
+    ['💖', 'Quem entra no Xodó\'S já cai no servidor principal com o cargo Xodó']] },
   { id: 22, date: '07/12/2026', title: 'Ligação no privado 📞', items: [
     ['📞', 'Agora dá pra ligar no privado! Toque no telefone lá em cima da conversa'],
     ['🔔', 'Quem recebe vê um aviso com Atender e Recusar, com sominho de chamada'],
@@ -2887,6 +2894,7 @@ function renderRoom() {
         V.cam && /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ? el('button', { class: 'btn', 'aria-label': 'Trocar câmera', onclick: flipCam }, icon('i-swap'), lbl('Virar câmera')) : null,
         el('button', { class: 'btn' + (V.screen ? ' on' : ''), onclick: toggleScreen }, icon('i-screen'), lbl(V.screen ? 'Parar tela' : 'Compartilhar tela')),
         V.screen ? el('button', { class: 'btn', 'aria-label': 'Trocar tela', onclick: switchScreen }, icon('i-swap'), lbl('Trocar tela')) : null,
+        V.screen ? el('button', { class: 'btn q-btn', 'aria-label': 'Qualidade da transmissão', onclick: openShareQuality }, el('b', { class: 'q-hd', text: 'HD' }), lbl('Qualidade')) : null,
         el('button', { class: 'btn chat-toggle' + (V.chatOpen ? ' on' : ''), 'aria-label': 'Chat da sala', onclick: () => toggleRoomChat() }, icon('i-chat'), lbl('Chat'), el('span', { class: 'cbadge', hidden: !V.chatUnread, text: V.chatUnread })),
         el('button', { class: 'btn', 'aria-label': 'Configurar voz', onclick: openVoiceSettings }, icon('i-gear'), lbl('Áudio')),
         el('button', { class: 'btn danger', 'aria-label': 'Sair da sala', onclick: () => leaveRoom() }, icon('i-hang'), lbl('Sair')))
@@ -3385,6 +3393,46 @@ const SHARE_PRESETS = {
   movie: { label: '🎬 Filme ou vídeo', desc: 'Mais nítido, 30 quadros por segundo. Para filmes, séries e vídeos.', fps: 30, w: 1920, h: 1080, hint: 'motion', bitrate: 5000000, keep: 'balanced' },
   text: { label: '📄 Tela parada', desc: 'Máxima nitidez para ler texto, sites e documentos.', fps: 15, w: 1920, h: 1080, hint: 'detail', bitrate: 2500000, keep: 'maintain-resolution' }
 };
+// qualidade da transmissão escolhida pela pessoa (igual ao Discord): resolução e quadros por segundo
+const SHARE_RES = new Map([['auto', ['Automática']], ['480', ['480p', 854, 480]], ['720', ['720p', 1280, 720]], ['1080', ['1080p', 1920, 1080]], ['src', ['Original', 2560, 1440]]]);
+const SHARE_FPS = new Map([['auto', 'Automático'], ['15', '15 FPS'], ['30', '30 FPS'], ['60', '60 FPS']]);
+const shareQ = () => { try { const q = JSON.parse(localStorage.getItem('xodos-share-q') || '{}') || {}; return { r: SHARE_RES.has(String(q.r)) ? String(q.r) : 'auto', f: SHARE_FPS.has(String(q.f)) ? String(q.f) : 'auto' }; } catch { return { r: 'auto', f: 'auto' }; } };
+function sharePreset(kind) {
+  const pr = { ...(SHARE_PRESETS[kind] || SHARE_PRESETS.game) }, q = shareQ();
+  if (q.r !== 'auto') { const d = SHARE_RES.get(q.r); pr.w = d[1]; pr.h = d[2]; }
+  if (q.f !== 'auto') pr.fps = +q.f;
+  if (q.r !== 'auto' || q.f !== 'auto') pr.bitrate = Math.min(9000000, Math.max(1200000, Math.round(pr.w * pr.h * pr.fps * .075)));
+  return pr;
+}
+function shareQualityPicker(onChange) {
+  const box = el('div', { class: 'share-q' });
+  const draw = () => {
+    const q = shareQ();
+    const set = (k, v) => { try { localStorage.setItem('xodos-share-q', JSON.stringify({ ...q, [k]: v })); } catch {} draw(); onChange && onChange(); };
+    const row = (title, k, opts) => el('div', { class: 'share-audio', role: 'radiogroup', 'aria-label': title },
+      ...[...opts].map(([v, lab]) => el('button', { type: 'button', class: 'chip' + (q[k] === v ? ' on' : ''), role: 'radio', 'aria-checked': String(q[k] === v), onclick: () => set(k, v) }, Array.isArray(lab) ? lab[0] : lab)));
+    box.replaceChildren(el('div', { class: 'preview', text: 'Resolução' }), row('Resolução', 'r', SHARE_RES), el('div', { class: 'preview', text: 'Quadros por segundo' }), row('Quadros por segundo', 'f', SHARE_FPS),
+      el('p', { class: 'vnote', text: q.r === 'src' || (q.r === '1080' && q.f === '60') ? '⚡ Qualidade alta pesa mais na internet de quem transmite e de quem assiste. Se travar, diminua.' : 'Automática escolhe o melhor para o tipo de transmissão.' }));
+  };
+  draw(); return box;
+}
+async function applyShareQuality() {
+  if (!V.screen) return;
+  const pr = sharePreset(V.screenPreset), vt = V.screen.getVideoTracks()[0];
+  try { await vt.applyConstraints({ frameRate: { ideal: pr.fps, max: pr.fps }, width: { ideal: pr.w, max: pr.w }, height: { ideal: pr.h, max: pr.h } }); } catch {}
+  for (const c of V.calls.values()) if (c._key && c._key.endsWith('screen-out')) {
+    const pc = c.peerConnection; if (!pc) continue;
+    for (const sender of pc.getSenders()) if (sender.track && sender.track.kind === 'video') { try { await sender.track.applyConstraints({ frameRate: { ideal: pr.fps, max: pr.fps }, width: { ideal: pr.w, max: pr.w }, height: { ideal: pr.h, max: pr.h } }); } catch {} }
+  }
+  retuneScreens();
+}
+function openShareQuality() {
+  const ov = el('div', { class: 'overlay sheet-ov', onclick: e => { if (e.target === ov) ov.remove(); } },
+    el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Qualidade da transmissão' },
+      el('div', { class: 'preview', text: '📺 Qualidade da transmissão' }), shareQualityPicker(applyShareQuality),
+      el('button', { class: 'sheet-btn cancel', text: 'Pronto', onclick: () => ov.remove() })));
+  document.body.append(ov);
+}
 async function toggleScreen() {
   if (!V.room) return;
   if (V.screen) return stopScreen();
@@ -3416,6 +3464,7 @@ async function toggleScreen() {
     el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Compartilhar tela' },
       el('div', { class: 'preview', text: 'Som da transmissão' }), modes, tipEl,
       !desk && isWin ? el('p', { class: 'vnote desk-tip' }, '💻 Quer mandar só o som do jogo, sem ninguém se ouvir? ', el('a', { href: DESKTOP_DOWNLOAD, target: '_blank', rel: 'noopener noreferrer', text: 'Baixe o Xodó\'S para Windows' }), '.') : null,
+      shareQualityPicker(),
       el('div', { class: 'preview', text: 'O que você vai transmitir?' }),
       ...Object.entries(SHARE_PRESETS).map(([k, pr]) => el('button', { class: 'sheet-btn share-opt', onclick: () => { ov.remove(); startScreen(k); } }, el('span', {}, el('b', { text: pr.label }), el('br'), el('small', { class: 'muted', text: pr.desc })))),
       el('button', { class: 'sheet-btn cancel', text: 'Cancelar', onclick: () => ov.remove() })));
@@ -3506,7 +3555,7 @@ function screenError(e) {
 }
 async function switchScreen() {
   if (!V.screen) return;
-  const pr = SHARE_PRESETS[V.screenPreset] || SHARE_PRESETS.game;
+  const pr = sharePreset(V.screenPreset);
   let next;
   try {
     next = await grabScreen(pr);
@@ -3535,7 +3584,7 @@ async function switchScreen() {
   toast('Tela trocada sem cortar a transmissão ✨');
 }
 async function startScreen(kind) {
-  const pr = SHARE_PRESETS[kind] || SHARE_PRESETS.game;
+  const pr = sharePreset(kind);
   try {
     V.screen = await grabScreen(pr);
   } catch (e) { screenError(e); return; }
@@ -3588,7 +3637,7 @@ const screenSdp = sdp => fastStart(preferH264(opusMusic(sdp)));
 const retuneScreens = () => { for (const c of V.calls.values()) if (c._key && c._key.endsWith('screen-out') && c._ok) tuneScreenSender(c); };
 async function tuneScreenSender(call) {
   const pc = call.peerConnection; if (!pc) return;
-  const pr = SHARE_PRESETS[V.screenPreset] || SHARE_PRESETS.game;
+  const pr = sharePreset(V.screenPreset);
   const viewers = [...V.calls.keys()].filter(k => k.endsWith('screen-out')).length || 1;
   for (const sender of pc.getSenders()) {
     if (!sender.track || sender.track.kind !== 'video') continue;
@@ -3596,7 +3645,7 @@ async function tuneScreenSender(call) {
       const p = sender.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}];
       p.encodings[0].maxBitrate = Math.max(1500000, Math.round(pr.bitrate / Math.max(1, viewers * .75)));
       p.encodings[0].maxFramerate = pr.fps;
-      p.encodings[0].scaleResolutionDownBy = viewers >= 4 && V.screenPreset !== 'text' ? 1.5 : 1;
+      p.encodings[0].scaleResolutionDownBy = viewers >= 4 && V.screenPreset !== 'text' && shareQ().r === 'auto' ? 1.5 : 1;
       p.degradationPreference = pr.keep;
       await sender.setParameters(p);
     } catch (e) { console.warn('ajuste da transmissão', e); }
