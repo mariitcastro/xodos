@@ -44,7 +44,9 @@ function createWindow() {
 function setupPermissions() {
   const allowed = ['media', 'notifications', 'clipboard-sanitized-write', 'fullscreen', 'display-capture', 'speaker-selection', 'pointerLock'];
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(allowed.includes(perm) && fromSite(details.requestingUrl || wc.getURL())));
-  session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => allowed.includes(perm) && (origin === ORIGIN || fromSite(origin)));
+  // a checagem chega com a origem terminando em "/" (ex.: https://mariitcastro.github.io/): sem isso a lista de microfones vinha vazia
+  const sameOrigin = o => typeof o === 'string' && o.replace(/\/+$/, '') === ORIGIN;
+  session.defaultSession.setPermissionCheckHandler((wc, perm, origin, details) => allowed.includes(perm) && (sameOrigin(origin) || fromSite(origin) || sameOrigin(details && details.securityOrigin) || fromSite(details && details.requestingUrl)));
   // a tela/janela escolhida no seletor do Xodó'S; o som vem separado pelo xodos-audio.exe
   session.defaultSession.setDisplayMediaRequestHandler(async (req, cb) => {
     try {
