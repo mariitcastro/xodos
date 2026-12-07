@@ -1940,6 +1940,13 @@ async function getMicRaw(c) {
     return await navigator.mediaDevices.getUserMedia({ audio: true }); // tenta o microfone padrão, sem exigências
   }
 }
+// desliga um microfone montado: primeiro tira a entrada do limpador de ruído, depois destrói (evita som picotado/chiado)
+function dropChain(ch) {
+  if (!ch) return;
+  for (const k of ['src', 'gain', 'gate']) { try { ch[k] && ch[k].disconnect(); } catch {} }
+  try { ch.raw && ch.raw.getTracks().forEach(t => t.stop()); } catch {}
+  if (ch.ns) { const ns = ch.ns; ch.ns = null; setTimeout(() => ns.destroy(), 60); }
+}
 const rawChain = raw => ({ raw, stream: raw, gain: null, gate: null, an: null, open: true, bypass: true });
 async function buildMic() {
   const c = voiceCfg();
@@ -2072,9 +2079,16 @@ async function useRawMic() {
   }
   delete meters[st.uid]; watch(V.mic, st.uid); applyMic();
 }
+let swapping = null, swapAgain = false;
 async function swapMic() {
   if (!V.room) return;
+  if (swapping) { swapAgain = true; return swapping; } // uma troca por vez
+  swapping = swapMicNow().finally(() => { swapping = null; if (swapAgain) { swapAgain = false; swapMic(); } });
+  return swapping;
+}
+async function swapMicNow() {
   let next; try { next = await buildMic(); } catch (e) { return toast(micErrorText(e)); }
+  if (!V.room) return dropChain(next);
   const old = V.chain;
   V.chain = next; V.mic = next.stream; V.cfg = voiceCfg();
   for (const call of V.calls.values()) {
@@ -2084,8 +2098,7 @@ async function swapMic() {
     if (sender) { await sender.replaceTrack(out.getAudioTracks()[0]).catch(() => {}); if (call._out) call._out.getTracks().forEach(t => t.stop()); call._out = out; }
   }
   delete meters[st.uid]; watch(V.mic, st.uid); applyMic();
-  if (old && old.raw !== next.raw) old.raw.getTracks().forEach(t => t.stop());
-  if (old && old.ns) old.ns.destroy();
+  if (old && old.raw !== next.raw) dropChain(old);
 }
 // escolher o microfone (e a saída de som) rapidinho, pela setinha ao lado do botão Microfone
 async function listDevices(kind) {
@@ -2111,12 +2124,15 @@ async function outputPicker() {
     ...outs.map(m => ({ label: (cur === m.id ? '✓ ' : '') + m.name, icon: 'i-speaker', run: () => pick(m.id, m.name) }))]);
 }
 // tirou o microfone escolhido (ex.: desconectou o fone) no meio da call: troca para o padrão sozinho
-if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', async () => {
-  const c = voiceCfg(); if (!V.room || !c.input) return;
+let devTimer = 0, devLast = 0;
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(devTimer); devTimer = setTimeout(onDeviceChange, 800); });
+async function onDeviceChange() {
+  const c = voiceCfg(); if (!V.room || !c.input || swapping || performance.now() - devLast < 5000) return;
+  devLast = performance.now();
   const mics = await listDevices('audioinput');
   if (!mics.some(m => m.id === c.input) && V.mic && V.mic.getAudioTracks().every(t => t.readyState === 'ended')) swapMic();
   else if (mics.some(m => m.id === c.input) && V.chain && V.chain.raw && V.chain.raw.getAudioTracks().some(t => t.getSettings && t.getSettings().deviceId !== c.input)) swapMic(); // o escolhido voltou
-});
+}
 function voicePanel() {
   let c = voiceCfg(), test = null, raf = 0;
   const box = el('div', { class: 'field', style: 'gap:14px' });
@@ -2143,9 +2159,9 @@ function voicePanel() {
   };
   selIn.onchange = () => set('input', selIn.value, true);
   selOut.onchange = () => set('output', selOut.value);
-  const stopTest = () => { cancelAnimationFrame(raf); if (hearEl) { hearEl.srcObject = null; hearEl = null; hearBtn.textContent = '🎧 Ouvir minha voz'; } if (test) { test.raw.getTracks().forEach(t => t.stop()); if (test.ns) test.ns.destroy(); } test = null; testBtn.textContent = '🎙️ Testar microfone'; meterFill.style.width = '0%'; };
+  const stopTest = () => { cancelAnimationFrame(raf); if (hearEl) { hearEl.srcObject = null; hearEl = null; hearBtn.textContent = '🎧 Ouvir minha voz'; } if (test) dropChain(test); test = null; testBtn.textContent = '🎙️ Testar microfone'; meterFill.style.width = '0%'; };
   const startTest = async () => {
-    if (test) { test.raw.getTracks().forEach(t => t.stop()); if (test.ns) test.ns.destroy(); }
+    if (test) dropChain(test);
     try { test = await buildMic(); } catch (e) { return toast(micErrorText(e)); }
     if (test.bypass) { const a = ac(); if (a) { const an = a.createAnalyser(); an.fftSize = 1024; try { a.createMediaStreamSource(test.raw).connect(an); } catch {} test.an = an; test.buf = new Float32Array(1024); } }
     await fillDevices(); testBtn.textContent = '⏹️ Parar teste';
@@ -3136,7 +3152,7 @@ function leaveRoom(quiet) {
   if (V.cam) { V.cam.getTracks().forEach(t => t.stop()); V.cam = null; }
   for (const uid of [...V.camVideos.keys()]) dropCamVideo(uid); V.cams.clear(); V.chatOpen = false; V.chatUnread = 0;
   if (V.mic) V.mic.getTracks().forEach(t => t.stop());
-  if (V.chain) { V.chain.raw.getTracks().forEach(t => t.stop()); if (V.chain.ns) V.chain.ns.destroy(); }
+  if (V.chain) dropChain(V.chain);
   if (V.screen) V.screen.getTracks().forEach(t => t.stop());
   V.chain = null; V.mic = null; V.screen = null; V.room = null; V.screens.clear(); delete meters[st.uid];
   track(); if (!quiet) chime([660, 440]);
