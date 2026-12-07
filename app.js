@@ -1402,6 +1402,9 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 21, date: '07/12/2026', title: 'Volume mais forte 🔊', items: [
+    ['🔊', 'Aumentar o volume de alguém acima de 100% agora funciona de verdade: em 200% fica bem mais alto (e sem estourar)'],
+    ['🎚️', '"Volume das pessoas" em Voz e áudio agora vai até 200%']] },
   { id: 20, date: '07/12/2026', title: 'Tema Idol 💜', items: [
     ['💜', 'Tema novo "Idol": roxo, magenta e dourado, no estilo K/DA, com os 4 emblemas delas no fundo'],
     ['🎀', 'Decoração da foto: os 4 emblemas (espada, coração, flecha e cristal)']] },
@@ -1889,16 +1892,24 @@ const UV_KEY = 'xodos-uservol', SV_KEY = 'xodos-streamvol';
 function volMap(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch { return {}; } }
 function volOf(kind, uid) { const m = volMap(kind === 'stream' ? SV_KEY : UV_KEY)[uid]; return { v: m && typeof m.v === 'number' ? m.v : 1, mute: !!(m && m.mute) }; }
 function setVol(kind, uid, val) { const k = kind === 'stream' ? SV_KEY : UV_KEY, m = volMap(k); m[uid] = val; if (val.v === 1 && !val.mute) delete m[uid]; try { localStorage.setItem(k, JSON.stringify(m)); } catch {} applyOutput(); }
+// acima de 100% o volume sobe bem mais (200% = 4x, uns +12 dB), com um limitador para não estourar/distorcer
+const gainFor = v => v <= 1 ? v : 1 + (v - 1) * 3;
+function limiter(ctx) { const l = ctx.createDynamicsCompressor(); l.threshold.value = -6; l.knee.value = 6; l.ratio.value = 12; l.attack.value = .003; l.release.value = .25; return l; }
 function effVol(kind, uid) { const c = V.cfg || voiceCfg(), u = volOf(kind, uid); return u.mute ? 0 : u.v * c.outVol; }
 function applyOutput() {
   const c = V.cfg || voiceCfg(), sink = el => { if (c.output && canPickOutput()) el.setSinkId(c.output).catch(() => {}); };
   const procByUid = new Map(); for (const call of V.calls.values()) if (call._kind === 'voice' && call._proc) procByUid.set(call._uid, call._proc);
   for (const [uid, a] of V.audios) {
     const vol = effVol('user', uid), pr = procByUid.get(uid);
-    if (pr) { pr.gain.gain.value = vol; a.volume = 1; } else a.volume = Math.min(1, vol);
+    if (pr) { pr.gain.gain.value = gainFor(vol); a.volume = 1; } else {
+      a.volume = Math.min(1, vol);
+      // pediu mais que 100% mas o som está vindo direto (sem amplificador): monta o caminho com amplificação
+      const call = [...V.calls.values()].find(x => x._kind === 'voice' && x._uid === uid && x._remote);
+      if (vol > 1 && call && !c.bgSafe && !call._boostTried) { call._boostTried = true; const ctx = ac(); if (ctx) (ctx.state === 'running' ? Promise.resolve() : ctx.resume()).then(() => filterIncoming(call)).catch(() => {}); }
+    }
     sink(a);
   }
-  for (const [uid, sa] of V.screenAudio) { const vol = effVol('stream', uid); if (sa.gain) { sa.gain.gain.value = vol; sa.el.volume = 1; } else sa.el.volume = Math.min(1, vol); sa.el.muted = V.deaf; sink(sa.el); }
+  for (const [uid, sa] of V.screenAudio) { const vol = effVol('stream', uid); if (sa.gain) { sa.gain.gain.value = gainFor(vol); sa.el.volume = 1; } else sa.el.volume = Math.min(1, vol); sa.el.muted = V.deaf; sink(sa.el); }
   document.querySelectorAll('video[data-uid]').forEach(v => { v.muted = true; });
 }
 function setupScreenAudio(call) {
@@ -1912,8 +1923,8 @@ function setupScreenAudio(call) {
   if (ctx && ctx.state === 'running') {
     try {
       const keep = new Audio(); keep.muted = true; keep.srcObject = s; keep.play().catch(() => {});
-      const src = ctx.createMediaStreamSource(new MediaStream(tracks)), gain = ctx.createGain(), dest = ctx.createMediaStreamDestination();
-      src.connect(gain); gain.connect(dest);
+      const src = ctx.createMediaStreamSource(new MediaStream(tracks)), gain = ctx.createGain(), lim = limiter(ctx), dest = ctx.createMediaStreamDestination();
+      src.connect(gain); gain.connect(lim); lim.connect(dest);
       Object.assign(entry, { keep, src, gain }); a.srcObject = dest.stream;
     } catch (e) { console.warn(e); a.srcObject = new MediaStream(tracks); }
   } else a.srcObject = new MediaStream(tracks); // som direto, igual às vozes
@@ -1929,12 +1940,12 @@ function volumeSheet(uid, kind) {
   const range = el('input', { type: 'range', min: '0', max: '200', step: '5', value: String(Math.round(cur.v * 100)), class: 'vrange', 'aria-label': 'Volume' });
   const mute = el('input', { type: 'checkbox', checked: cur.mute });
   const draw = () => { pct.textContent = cur.mute ? 'Silenciado' : Math.round(cur.v * 100) + '%'; range.disabled = cur.mute; };
-  range.oninput = () => { cur = { ...cur, v: +range.value / 100 }; setVol(kind, uid, cur); draw(); };
+  range.oninput = () => { const ctx = ac(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); for (const cl of V.calls.values()) if (cl._uid === uid) cl._boostTried = false; cur = { ...cur, v: +range.value / 100 }; setVol(kind, uid, cur); draw(); };
   mute.onchange = () => { cur = { ...cur, mute: mute.checked }; setVol(kind, uid, cur); draw(); };
   const close = () => { ov.remove(); if (st.view && st.view.kind === 'room') renderRoom(); renderSide(); };
   const ov = el('div', { class: 'overlay sheet-ov', onclick: e => { if (e.target === ov) close(); } },
     el('div', { class: 'sheet vol-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Volume' },
-      el('div', { class: 'vol-head' }, avatarEl(p, 40), el('div', {}, el('b', { text: kind === 'stream' ? 'Transmissão de ' + name : name }), el('small', { class: 'muted', text: kind === 'stream' ? 'Volume da tela compartilhada, só para você' : 'Volume da voz, só para você' })), pct),
+      el('div', { class: 'vol-head' }, avatarEl(p, 40), el('div', {}, el('b', { text: kind === 'stream' ? 'Transmissão de ' + name : name }), el('small', { class: 'muted', text: (kind === 'stream' ? 'Volume da tela compartilhada, só para você' : 'Volume da voz, só para você') + ((V.cfg || voiceCfg()).bgSafe && kind !== 'stream' ? '. Com "som em segundo plano" ligado, não passa de 100%.' : '') })), pct),
       el('div', { class: 'vrange-row' }, el('span', { 'aria-hidden': 'true', text: '🔈' }), range, el('span', { 'aria-hidden': 'true', text: '🔊' })),
       el('label', { class: 'check' }, mute, el('span', {}, el('b', { text: 'Silenciar para mim' }), el('br'), el('small', { class: 'muted', text: kind === 'stream' ? 'Você para de ouvir o som desta tela. A imagem continua.' : name + ' não fica sabendo.' }))),
       el('div', { class: 'upload-row' }, el('button', { class: 'btn small ghost', text: 'Voltar para 100%', onclick: () => { cur = { v: 1, mute: false }; range.value = '100'; mute.checked = false; setVol(kind, uid, cur); draw(); } }),
@@ -2084,7 +2095,7 @@ function voicePanel() {
       toggle('autoPip', 'Janelinha ao sair do app', 'Quando você sai do Xodó\'S assistindo uma tela, ela continua numa janelinha flutuante (se o celular permitir).'),
       el('h3', { class: 'section-title', text: 'Volume' }),
       el('div', { class: 'field' }, el('span', { class: 'label', text: 'Volume do meu microfone' }), range(0, 2, .05, c.inVol, v => Math.round(v * 100) + '%', v => { c.inVol = v; saveVoiceCfg(c); V.cfg = c; if (V.chain && V.chain.gain) V.chain.gain.gain.value = v; if (test && test.gain) test.gain.gain.value = v; })),
-      el('div', { class: 'field' }, el('span', { class: 'label', text: 'Volume das pessoas' }), range(0, 1, .05, c.outVol, v => Math.round(v * 100) + '%', v => { c.outVol = v; saveVoiceCfg(c); V.cfg = c; applyOutput(); })),
+      el('div', { class: 'field' }, el('span', { class: 'label', text: 'Volume das pessoas' }), range(0, 2, .05, c.outVol, v => Math.round(v * 100) + '%', v => { const ctx = ac(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); for (const cl of V.calls.values()) cl._boostTried = false; c.outVol = v; saveVoiceCfg(c); V.cfg = c; applyOutput(); })),
       el('p', { class: 'muted', style: 'margin:0;font-size:13px', text: 'As configurações ficam salvas neste aparelho e valem na hora, mesmo no meio da chamada.' }));
     if (!test) testBtn.textContent = '🎙️ Testar microfone';
   };
@@ -3161,7 +3172,7 @@ async function filterIncoming(call) {
     const keep = new Audio(); keep.muted = true; keep.srcObject = call._remote; keep.play().catch(() => {}); // o Chrome só libera o som remoto se ele estiver tocando num elemento
     const src = ctx.createMediaStreamSource(call._remote), gain = ctx.createGain(), dest = ctx.createMediaStreamDestination();
     let ns = null; if (bin) { ns = rnnoiseNode(ctx, bin); src.connect(ns); ns.connect(gain); } else src.connect(gain);
-    gain.connect(dest);
+    const lim = limiter(ctx); gain.connect(lim); lim.connect(dest);
     call._proc = { keep, src, ns, gain, dest };
     a.srcObject = dest.stream; a.play().catch(() => {}); applyOutput();
   } catch (e) { console.warn(e); a.srcObject = call._remote; applyOutput(); }
