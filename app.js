@@ -561,7 +561,7 @@ function richText(text, sv, authorId) {
     if (t === 'todos' && authorCanAll(authorId, sv)) node = el('span', { class: 'mention all', text: '@todos' });
     else {
       const u = [...st.profiles.values()].find(p => p.username === t);
-      if (u) node = el('span', { class: 'mention' + (u.id === st.uid ? ' me' : ''), role: 'button', tabindex: '0', text: '@' + u.display_name, onclick: () => openProfile(u.id) });
+      if (u) node = el('span', { class: 'mention' + (u.id === st.uid ? ' me' : ''), 'data-cu': u.id, role: 'button', tabindex: '0', text: '@' + u.display_name, onclick: () => openProfile(u.id) });
       else if (sv) { const r = serverRoles(sv.id).find(x => slug(x.name) === t); if (r) node = el('span', { class: 'mention role', style: `--rc:${r.color}`, text: '@' + r.name }); }
     }
     if (!node) continue;
@@ -645,7 +645,7 @@ function renderSide() {
     head.replaceChildren(el('b', { text: 'Mensagens' }), el('button', { class: 'icon-btn', title: 'Nova conversa', 'aria-label': 'Nova conversa', onclick: pickDmPerson }, icon('i-plus')));
     const items = st.threads.filter(t => st.profiles.get(otherOf(t))).map(t => {
       const p = st.profiles.get(otherOf(t)), k = 'd:' + t.id;
-      return el('button', { class: 'dm-item' + (vkey(st.view) === k ? ' active' : '') + (st.unread.has(k) ? ' unread' : ''), onclick: () => setView({ kind: 'dm', id: t.id }) },
+      return el('button', { class: 'dm-item' + (vkey(st.view) === k ? ' active' : '') + (st.unread.has(k) ? ' unread' : ''), 'data-cu': p.id, onclick: () => setView({ kind: 'dm', id: t.id }) },
         avatarEl(p, 32, { dot: true }), el('div', { class: 't' }, el('b', { text: p.display_name }), el('small', { text: p.status || '🔒 Criptografada' })));
     });
     const kk = 'k:kaka';
@@ -722,8 +722,9 @@ function renderVoicePanel() {
     el('div', { class: 'row' }, el('div', { class: 't', onclick: () => isDmRoom(V.room) ? setView({ kind: 'dm', id: V.room.slice(3) }) : openRoom(V.room) }, el('b', { text: 'Voz conectada' }), el('small', { text: dmTo ? '📞 Ligação com ' + nameOf(dmTo) : c ? ((st.servers.find(x => x.id === c.server_id) || {}).name || '') + ' / ' + c.name : '' }), V.screen ? el('small', { class: 'watch-mini', text: '👀 ' + viewersOf(st.uid).length + ' assistindo sua tela' }) : null),
       el('button', { class: 'icon-btn on', title: 'Sair da sala', 'aria-label': 'Sair da sala', onclick: () => leaveRoom() }, icon('i-hang'))),
     el('div', { class: 'row' },
-      el('button', { class: 'icon-btn' + (V.muted ? ' on' : ''), title: 'Microfone', 'aria-label': 'Microfone', onclick: toggleMute }, icon(V.muted ? 'i-mic-off' : 'i-mic')),
-      el('button', { class: 'icon-btn' + (V.deaf ? ' on' : ''), title: 'Som', 'aria-label': 'Som', onclick: toggleDeaf }, icon(V.deaf ? 'i-head-off' : 'i-head')),
+      el('div', { class: 'vp-split' }, el('button', { class: 'icon-btn' + (V.muted ? ' on' : ''), title: 'Microfone (botão direito escolhe qual)', 'aria-label': 'Microfone', onclick: toggleMute, oncontextmenu: e => { e.preventDefault(); micPicker(); } }, icon(V.muted ? 'i-mic-off' : 'i-mic')),
+        el('button', { class: 'icon-btn vp-caret', title: 'Escolher microfone', 'aria-label': 'Escolher microfone', onclick: micPicker }, '▾')),
+      el('button', { class: 'icon-btn' + (V.deaf ? ' on' : ''), title: 'Som', 'aria-label': 'Som', onclick: toggleDeaf, oncontextmenu: e => { if (canPickOutput()) { e.preventDefault(); outputPicker(); } } }, icon(V.deaf ? 'i-head-off' : 'i-head')),
       el('button', { class: 'icon-btn' + (V.cam ? ' on' : ''), title: 'Câmera', 'aria-label': 'Câmera', onclick: toggleCam }, icon(V.cam ? 'i-cam-off' : 'i-cam')),
       el('button', { class: 'icon-btn' + (V.screen ? ' on' : ''), title: 'Compartilhar tela', 'aria-label': 'Compartilhar tela', onclick: toggleScreen }, icon('i-screen')),
       V.screen ? el('button', { class: 'icon-btn', title: 'Trocar tela', 'aria-label': 'Trocar tela', onclick: switchScreen }, icon('i-swap')) : null,
@@ -744,7 +745,7 @@ function renderMembers() {
   const owner = sv && !sv.is_main ? serverOwner(sv) : null;
   const all = (sv ? serverMembers(sv) : members()).slice().sort((a, b) => a.display_name.localeCompare(b.display_name, 'pt-BR'));
   const on = all.filter(p => st.online.has(p.id)), off = all.filter(p => !st.online.has(p.id));
-  const row = p => el('button', { class: 'mem' + (st.online.has(p.id) ? '' : ' off'), onclick: () => openProfile(p.id) }, avatarEl(p, 32, { dot: true }),
+  const row = p => el('button', { class: 'mem' + (st.online.has(p.id) ? '' : ' off'), 'data-cu': p.id, onclick: () => openProfile(p.id) }, avatarEl(p, 32, { dot: true }),
     el('div', { class: 't' }, el('b', {}, nameNode(p, p.display_name, sv ? userColor(p.id, sv.id) : null), owner ? (p.id === owner ? el('span', { class: 'crown', title: 'Dono do servidor', text: ' ♛' }) : null) : p.role === 'admin' ? el('span', { class: 'crown', title: 'Administração', text: ' ♛' }) : null), p.status ? el('small', { text: p.status }) : null));
   const bot = el('button', { class: 'mem', onclick: () => openProfile('kaka') }, avatarEl(KAKA, 32), el('div', { class: 't' }, el('b', {}, 'Kaká ', el('span', { class: 'bot-tag', text: 'BOT' })), el('small', { text: KAKA.status })));
   const kids = [el('div', { class: 'cat' }, 'Bots — 1'), bot];
@@ -850,8 +851,8 @@ function msgEl(m, prev) {
   const row = el('div', { class: 'msg' + (first ? ' first' : '') + (replyId ? ' has-reply' : ''), 'data-id': m.id });
   if (replyId) row.append(replyRefEl(replyId, false, null));
   if (!dm && uid !== st.uid && repliesToMe(m)) row.classList.add('mentioned');
-  if (first) row.append(el('div', { onclick: () => openProfile(uid) }, avatarEl(p, 42)), el('div', { class: 'meta' },
-    el('b', { onclick: () => openProfile(uid) }, nameNode(p, p ? p.display_name : 'Alguém que saiu', dm ? nameColor(uid) : userColor(uid, (serverOf(m.channel_id) || {}).id))),
+  if (first) row.append(el('div', { 'data-cu': uid, onclick: () => openProfile(uid) }, avatarEl(p, 42)), el('div', { class: 'meta' },
+    el('b', { 'data-cu': uid, onclick: () => openProfile(uid) }, nameNode(p, p ? p.display_name : 'Alguém que saiu', dm ? nameColor(uid) : userColor(uid, (serverOf(m.channel_id) || {}).id))),
     el('time', { text: fmtTime(m.created_at), datetime: m.created_at })));
   const body = el('div', { class: 'body' }), media = el('div', { class: 'media' });
   const fill = (text, imgUrlPromise, gif) => {
@@ -875,6 +876,7 @@ function msgEl(m, prev) {
     });
   }
   const canDelete = uid === st.uid || (!dm && canModerate(serverOf(m.channel_id)));
+  row._ctx = () => msgActs(m, row, uid, canDelete);
   let lp;
   row.addEventListener('touchstart', e => {
     if (e.target.closest('a, img, button')) return;
@@ -898,7 +900,7 @@ function joinEl(m) {
   const row = el('div', { class: 'msg first join', 'data-id': m.id },
     el('div', { onclick: () => openProfile('kaka') }, avatarEl(KAKA, 42)),
     el('div', { class: 'meta' }, el('b', { text: 'Kaká', style: 'color:var(--lilac)', onclick: () => openProfile('kaka') }), el('span', { class: 'bot-tag', text: 'BOT' }), el('time', { text: fmtTime(m.created_at) })),
-    el('div', { class: 'body' }, '🌸 ', el('b', { class: 'join-name', text: name, onclick: () => openProfile(m.author_id) }), ' acabou de chegar no Xodó\'S! Deem oi! 👋'));
+    el('div', { class: 'body' }, '🌸 ', el('b', { class: 'join-name', 'data-cu': m.author_id, text: name, onclick: () => openProfile(m.author_id) }), ' acabou de chegar no Xodó\'S! Deem oi! 👋'));
   if (m.author_id !== st.uid && p) row.append(el('div', { class: 'media' }, el('button', { class: 'btn small', onclick: async e => {
     const b = e.currentTarget; b.disabled = true;
     try { await sendMessage({ kind: 'channel', id: m.channel_id }, `Oi, ${name}! Seja bem-vinde 💖`, null, null); } catch { b.disabled = false; toast('Não deu para mandar.'); }
@@ -1162,14 +1164,66 @@ function actionSheet(preview, actions, onClose) {
   document.body.append(ov);
 }
 function msgSheet(m, row, uid, canDelete) {
+  actionSheet(row._text ? '“' + row._text.slice(0, 80) + '”' : null, msgActs(m, row, uid, canDelete), () => row.classList.remove('pressed'));
+}
+function msgActs(m, row, uid, canDelete) {
   const acts = [];
   acts.push({ label: 'Responder', icon: 'i-reply', run: () => startReply(m) });
   if (row._text) acts.push({ label: 'Copiar texto', icon: 'i-chat', run: () => copyText(row._text) });
   if (uid !== 'kaka') acts.push({ label: 'Ver perfil de ' + nameOf(uid), icon: 'i-users', run: () => openProfile(uid) });
   if (canDelete) acts.push({ label: 'Apagar mensagem', icon: 'i-trash', danger: true, run: () =>
     actionSheet('Apagar para todo mundo? Não dá para desfazer.', [{ label: 'Sim, apagar', icon: 'i-trash', danger: true, run: () => deleteMessage(m) }]) });
-  actionSheet(row._text ? '“' + row._text.slice(0, 80) + '”' : null, acts, () => row.classList.remove('pressed'));
+  return acts;
 }
+/* menu do botão direito (igual ao Discord): em pessoas e mensagens */
+function ctxMenu(x, y, title, acts) {
+  closeCtx();
+  const box = el('div', { class: 'ctx-menu', role: 'menu' }, title ? el('div', { class: 'ctx-title', text: title }) : null,
+    ...acts.map(a => a === '-' ? el('div', { class: 'ctx-sep' }) : el('button', { class: 'ctx-item' + (a.danger ? ' danger' : ''), role: 'menuitem', onclick: () => { closeCtx(); a.run(); } }, a.icon ? icon(a.icon) : null, el('span', { text: a.label }))));
+  document.body.append(box);
+  const r = box.getBoundingClientRect();
+  box.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px';
+  box.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  const first = box.querySelector('.ctx-item'); if (first) first.focus({ preventScroll: true });
+}
+function closeCtx() { document.querySelectorAll('.ctx-menu').forEach(b => b.remove()); }
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.ctx-menu')) closeCtx(); }, true);
+document.addEventListener('keydown', e => {
+  const box = document.querySelector('.ctx-menu'); if (!box) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeCtx(); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const it = [...box.querySelectorAll('.ctx-item')], i = it.indexOf(document.activeElement); it[(i + (e.key === 'ArrowDown' ? 1 : -1) + it.length) % it.length].focus(); }
+});
+addEventListener('resize', closeCtx); addEventListener('blur', closeCtx);
+document.addEventListener('scroll', closeCtx, true);
+function mentionUser(uid) {
+  const p = st.profiles.get(uid), ta = document.querySelector('.composer textarea'); if (!p || !ta) return;
+  const add = (ta.value && !/\s$/.test(ta.value) ? ' ' : '') + '@' + p.username + ' ';
+  ta.value += add; ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+function userActs(uid) {
+  const p = st.profiles.get(uid); if (!p) return [];
+  const acts = [{ label: 'Perfil', icon: 'i-users', run: () => openProfile(uid) }];
+  if (uid === st.uid) acts.push({ label: 'Editar perfil', icon: 'i-gear', run: () => openSettings('perfil') });
+  else {
+    const t = st.threads.find(x => otherOf(x) === uid), inDm = st.view && st.view.kind === 'dm' && t && st.view.id === t.id;
+    if (!inDm) acts.push({ label: 'Mandar mensagem', icon: 'i-chat', run: () => startDm(uid) });
+    acts.push(V.room && t && V.room === 'dm:' + t.id
+      ? { label: 'Abrir a ligação', icon: 'i-phone', run: () => setView({ kind: 'dm', id: t.id }) }
+      : { label: 'Ligar', icon: 'i-phone', run: async () => { const id = await startDm(uid); if (id) callDm(id); } });
+    if (V.room && st.presence[uid] && st.presence[uid].room === V.room) acts.push({ label: 'Volume de ' + p.display_name, icon: 'i-speaker', run: () => volumeSheet(uid, 'user') });
+  }
+  if (document.querySelector('.composer textarea')) acts.push({ label: 'Mencionar', icon: 'i-reply', run: () => mentionUser(uid) });
+  acts.push('-', { label: 'Copiar nome de usuário', icon: 'i-chat', run: () => copyText('@' + p.username) });
+  return acts;
+}
+document.addEventListener('contextmenu', e => {
+  if (e.target.closest('input, textarea, [contenteditable], a[href], video, .ctx-menu')) return;
+  const u = e.target.closest('[data-cu], [data-speak-tile]');
+  const uid = u && (u.dataset.cu || u.dataset.speakTile);
+  if (uid && uid !== 'kaka' && st.profiles.get(uid)) { e.preventDefault(); return ctxMenu(e.clientX, e.clientY, nameOf(uid), userActs(uid)); }
+  const row = e.target.closest('.msg');
+  if (row && row._ctx && !matchMedia('(hover: none)').matches) { if (getSelection && String(getSelection()).trim()) return; e.preventDefault(); ctxMenu(e.clientX, e.clientY, null, row._ctx()); }
+});
 function setupSwipe() {
   let x0 = null, y0 = 0, t0 = 0;
   document.addEventListener('touchstart', e => {
@@ -1415,6 +1469,7 @@ async function startDm(uid) {
   if (error) return toast('Não deu para abrir a conversa.');
   if (!st.threads.some(t => t.id === data)) await loadThreads();
   setView({ kind: 'dm', id: data });
+  return data;
 }
 function pickDmPerson() {
   let close;
@@ -1433,6 +1488,10 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 26, date: '07/12/2026', title: 'Botão direito 🖱️', items: [
+    ['🖱️', 'Clique com o botão direito em alguém (lista de membros, nome ou foto no chat, conversas, ligação) pra ver o perfil, mandar mensagem, ligar, mencionar, ajustar o volume e copiar o nome'],
+    ['💬', 'Botão direito numa mensagem: responder, copiar o texto ou apagar'],
+    ['🎙️', 'Escolha o microfone pela setinha ▾ no painel "Voz conectada" ou clicando com o botão direito no microfone']] },
   { id: 25, date: '07/12/2026', title: 'Barras laterais ajustáveis ↔️', items: [
     ['↔️', 'Arraste a borda da lista de canais ou da lista de membros pra deixar mais larga ou mais estreita, igual ao Discord'],
     ['💾', 'O tamanho fica salvo'],
@@ -2864,7 +2923,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && V.focus &&
 function callControls(opts = {}) {
   return [
         (V.cfg || voiceCfg()).ptt ? el('button', { class: 'btn ptt-btn' + (V.pttDown ? ' on' : ''), 'aria-label': 'Segure para falar', onpointerdown: e => { e.preventDefault(); setPtt(true); }, onpointerup: () => setPtt(false), onpointerleave: () => setPtt(false), onpointercancel: () => setPtt(false), oncontextmenu: e => e.preventDefault() }, icon('i-mic'), lbl(V.pttDown ? 'Falando…' : 'Segure para falar')) : null,
-        el('div', { class: 'btn-split' }, el('button', { class: 'btn' + (V.muted ? ' on' : ''), onclick: toggleMute }, icon(V.muted ? 'i-mic-off' : 'i-mic'), lbl(V.muted ? 'Microfone mudo' : 'Microfone')),
+        el('div', { class: 'btn-split' }, el('button', { class: 'btn' + (V.muted ? ' on' : ''), onclick: toggleMute, oncontextmenu: e => { e.preventDefault(); micPicker(); } }, icon(V.muted ? 'i-mic-off' : 'i-mic'), lbl(V.muted ? 'Microfone mudo' : 'Microfone')),
           el('button', { class: 'btn caret' + (V.muted ? ' on' : ''), 'aria-label': 'Escolher microfone', title: 'Escolher microfone', onclick: micPicker }, '▾')),
         el('button', { class: 'btn' + (V.deaf ? ' on' : ''), onclick: toggleDeaf }, icon(V.deaf ? 'i-head-off' : 'i-head'), lbl(V.deaf ? 'Som desligado' : 'Som')),
         el('button', { class: 'btn' + (V.cam ? ' on' : ''), 'aria-label': V.cam ? 'Desligar câmera' : 'Ligar câmera', onclick: toggleCam }, icon(V.cam ? 'i-cam-off' : 'i-cam'), lbl(V.cam ? 'Desligar câmera' : 'Câmera')),
@@ -3132,7 +3191,7 @@ function drawDmCall() {
   const mine = V.room === r, theirs = !!(pp && pp.room === r);
   if (!mine && !theirs) { box.hidden = true; return box.replaceChildren(); }
   box.hidden = false;
-  const person = (p, uid, here) => el('div', { class: 'dmc-p' + (here ? '' : ' away') }, avatarEl(p, 56, { speak: true }), el('small', { text: here ? (p ? p.display_name : '') : 'chamando…' }));
+  const person = (p, uid, here) => el('div', { class: 'dmc-p' + (here ? '' : ' away'), 'data-cu': uid }, avatarEl(p, 56, { speak: true }), el('small', { text: here ? (p ? p.display_name : '') : 'chamando…' }));
   if (!mine) return box.replaceChildren(el('div', { class: 'dmc-row' }, person(op, other, true), el('div', { class: 'dmc-t' }, el('b', { text: (op ? op.display_name : 'Alguém') + ' está na ligação' }), el('small', { text: 'Entre pra conversar 💬' })),
     el('button', { class: 'btn primary', onclick: () => callDm(t.id) }, icon('i-mic'), 'Entrar')));
   // vídeos: câmeras e telas dos dois
