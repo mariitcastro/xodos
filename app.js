@@ -214,6 +214,7 @@ function avatarEl(p, size = 32, opts = {}) {
   const uid = p ? p.id : '';
   const d = el('div', { class: 'av', style: `--s:${size}px;--c:${colorFor(uid)}` });
   if (opts.speak) d.dataset.speak = uid;
+  if (size <= 44) d.classList.add('av-sm');
   if (p && p.bot) d.classList.add('bot');
   const label = el('span', { text: p && p.bot ? '🌸' : ((p && p.display_name) || '?').slice(0, 1).toUpperCase() });
   d.append(label);

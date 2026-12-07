@@ -1567,3 +1567,17 @@ body.resizing iframe, body.resizing video { pointer-events: none; }
 .dmc-stage.has-scr .dmc-p .av { --s: 64px !important; width: 64px; height: 64px; }
 .dmc-stage.has-scr .dmc-people { gap: 14px; }
 @media (max-width: 760px) { .dmc-stage .dmc-v.scr { width: 100%; height: auto; } .dmc-stage.has-scr .dmc-v.cam { width: 140px; } }
+/* decorações não cobrem as informações */
+/* perfil: mais espaço embaixo da foto quando tem decoração ou moldura */
+.pc-top:has(.av.has-deco, .av.has-frame) { height: 80px; }
+.pc-top:has(.av.has-deco, .av.has-frame) .pc-bubble { left: 136px; max-width: calc(100% - 154px); }
+/* fotos pequenas (chat, listas): enfeites menores e mais perto da foto */
+.av.av-sm .deco { font-size: calc(var(--s) * .32); }
+.av.av-sm .deco.deco-img { width: calc(var(--s) * .46); height: calc(var(--s) * .38); }
+.av.av-sm .deco-coroa { top: -26%; font-size: calc(var(--s) * .38); }
+.av.av-sm .deco-dino { left: -18%; bottom: -10%; }
+.av.av-sm .deco-rex, .av.av-sm .deco-piu, .av.av-sm .deco-trice, .av.av-sm .deco-mamae { right: -14%; bottom: -8%; }
+.av.av-sm .deco-stego, .av.av-sm .deco-ptero { right: -16%; top: -14%; }
+.av.av-sm .frame { inset: -13%; }
+.av.av-sm .deco, .av.av-sm .frame { z-index: 1; }
+.av.av-sm .dot { z-index: 4; }
