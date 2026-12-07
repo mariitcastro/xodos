@@ -1401,8 +1401,9 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
-  { id: 20, date: '07/12/2026', title: 'Tema Idol 💜', items: [
-    ['💜', 'Tema novo "Idol": roxo, magenta e dourado, com brilhos, coraçõezinhos, joias e notinhas musicais (no estilo K/DA)']] },
+  { id: 20, date: '07/12/2026', title: 'Tema K/DA 💜', items: [
+    ['💜', 'Tema novo "K/DA": roxo, magenta e dourado, com brilhos, coraçõezinhos, joias e notinhas musicais'],
+    ['✨', 'Com o letreiro K/DA dourado no fundo do chat e no topo da barra da esquerda']] },
   { id: 19, date: '07/12/2026', title: 'Tema salvo na conta 🎨', items: [
     ['🎨', 'O tema escolhido agora fica salvo na sua conta: não volta mais pro padrão quando você fecha o app'],
     ['💻', 'E vale em todo aparelho: escolheu no PC, aparece igual no celular']] },
@@ -2126,7 +2127,7 @@ function restoreLook() {
 function themePanel() {
   const opts = [['light', 'Rosinha 🎀', 'Clarinho, com corações e lacinhos'], ['dark', 'Noite rosa 🌙', 'Escurinho e aconchegante'],
     ['aqua', 'Aqua Splash 🌊', 'Água fresquinha, azul e turquesa'], ['oceano', 'Oceano 🐚', 'Fundo do mar à noite'], ['lavanda', 'Lavanda 💜', 'Lilás clarinho e florzinhas'],
-    ['menta', 'Menta 🌿', 'Verdinho calmo, com folhinhas'], ['primavera', 'Primavera 🌸', 'Florzinhas, verde e rosinha'], ['verao', 'Verão ☀️', 'Sol, mar e um degradê quentinho'], ['outono', 'Outono 🍂', 'Folhas caindo, laranja e caramelo'], ['inverno', 'Inverno ❄️', 'Azul-gelo, branquinho e floquinhos'], ['pordosol', 'Pôr do sol 🌅', 'Laranja, coral e dourado'], ['idol', 'Idol 💜', 'Roxo, dourado e brilho de palco (estilo K/DA)'], ['meianoite', 'Meia-noite 🌌', 'Azul profundo e estrelinhas'], ['natal', 'Natalino 🎄', 'Neve, luzinhas e gorrinho do Papai Noel'], ['natal-dia', 'Natal de dia ☃️', 'Azul-gelo e vermelho, com neve e gorrinho'], ['auto', 'Automático', 'Segue o seu aparelho']];
+    ['menta', 'Menta 🌿', 'Verdinho calmo, com folhinhas'], ['primavera', 'Primavera 🌸', 'Florzinhas, verde e rosinha'], ['verao', 'Verão ☀️', 'Sol, mar e um degradê quentinho'], ['outono', 'Outono 🍂', 'Folhas caindo, laranja e caramelo'], ['inverno', 'Inverno ❄️', 'Azul-gelo, branquinho e floquinhos'], ['pordosol', 'Pôr do sol 🌅', 'Laranja, coral e dourado'], ['idol', 'K/DA 💜', 'Roxo, dourado e brilho de palco'], ['meianoite', 'Meia-noite 🌌', 'Azul profundo e estrelinhas'], ['natal', 'Natalino 🎄', 'Neve, luzinhas e gorrinho do Papai Noel'], ['natal-dia', 'Natal de dia ☃️', 'Azul-gelo e vermelho, com neve e gorrinho'], ['auto', 'Automático', 'Segue o seu aparelho']];
   const grid = el('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Tema' });
   const snow = el('input', { type: 'checkbox' }); snow.checked = snowOn();
   snow.onchange = () => { try { localStorage.setItem('xodos-snow', snow.checked ? 'on' : 'off'); } catch {} syncSnow(); saveLook(); };
