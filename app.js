@@ -1401,6 +1401,8 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 20, date: '07/12/2026', title: 'Tema Idol 💜', items: [
+    ['💜', 'Tema novo "Idol": roxo, magenta e dourado, com brilhos, coraçõezinhos, joias e notinhas musicais (no estilo K/DA)']] },
   { id: 19, date: '07/12/2026', title: 'Tema salvo na conta 🎨', items: [
     ['🎨', 'O tema escolhido agora fica salvo na sua conta: não volta mais pro padrão quando você fecha o app'],
     ['💻', 'E vale em todo aparelho: escolheu no PC, aparece igual no celular']] },
@@ -2106,7 +2108,7 @@ function syncSnow() {
   else if (!want && cur) cur.remove();
 }
 // o tema também fica guardado na conta (style.th / style.sn): se o aparelho esquecer ao fechar, ele volta sozinho
-const THEME_KEYS = ['light', 'dark', 'aqua', 'oceano', 'lavanda', 'menta', 'primavera', 'verao', 'outono', 'inverno', 'pordosol', 'meianoite', 'natal', 'natal-dia', 'auto'];
+const THEME_KEYS = ['light', 'dark', 'aqua', 'oceano', 'lavanda', 'menta', 'primavera', 'verao', 'outono', 'inverno', 'pordosol', 'meianoite', 'idol', 'natal', 'natal-dia', 'auto'];
 let lookT = null;
 function saveLook() {
   clearTimeout(lookT);
@@ -2124,7 +2126,7 @@ function restoreLook() {
 function themePanel() {
   const opts = [['light', 'Rosinha 🎀', 'Clarinho, com corações e lacinhos'], ['dark', 'Noite rosa 🌙', 'Escurinho e aconchegante'],
     ['aqua', 'Aqua Splash 🌊', 'Água fresquinha, azul e turquesa'], ['oceano', 'Oceano 🐚', 'Fundo do mar à noite'], ['lavanda', 'Lavanda 💜', 'Lilás clarinho e florzinhas'],
-    ['menta', 'Menta 🌿', 'Verdinho calmo, com folhinhas'], ['primavera', 'Primavera 🌸', 'Florzinhas, verde e rosinha'], ['verao', 'Verão ☀️', 'Sol, mar e um degradê quentinho'], ['outono', 'Outono 🍂', 'Folhas caindo, laranja e caramelo'], ['inverno', 'Inverno ❄️', 'Azul-gelo, branquinho e floquinhos'], ['pordosol', 'Pôr do sol 🌅', 'Laranja, coral e dourado'], ['meianoite', 'Meia-noite 🌌', 'Azul profundo e estrelinhas'], ['natal', 'Natalino 🎄', 'Neve, luzinhas e gorrinho do Papai Noel'], ['natal-dia', 'Natal de dia ☃️', 'Azul-gelo e vermelho, com neve e gorrinho'], ['auto', 'Automático', 'Segue o seu aparelho']];
+    ['menta', 'Menta 🌿', 'Verdinho calmo, com folhinhas'], ['primavera', 'Primavera 🌸', 'Florzinhas, verde e rosinha'], ['verao', 'Verão ☀️', 'Sol, mar e um degradê quentinho'], ['outono', 'Outono 🍂', 'Folhas caindo, laranja e caramelo'], ['inverno', 'Inverno ❄️', 'Azul-gelo, branquinho e floquinhos'], ['pordosol', 'Pôr do sol 🌅', 'Laranja, coral e dourado'], ['idol', 'Idol 💜', 'Roxo, dourado e brilho de palco (estilo K/DA)'], ['meianoite', 'Meia-noite 🌌', 'Azul profundo e estrelinhas'], ['natal', 'Natalino 🎄', 'Neve, luzinhas e gorrinho do Papai Noel'], ['natal-dia', 'Natal de dia ☃️', 'Azul-gelo e vermelho, com neve e gorrinho'], ['auto', 'Automático', 'Segue o seu aparelho']];
   const grid = el('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Tema' });
   const snow = el('input', { type: 'checkbox' }); snow.checked = snowOn();
   snow.onchange = () => { try { localStorage.setItem('xodos-snow', snow.checked ? 'on' : 'off'); } catch {} syncSnow(); saveLook(); };
