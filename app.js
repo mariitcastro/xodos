@@ -1548,7 +1548,7 @@ function renderFriends() {
   const mk = f => st.profiles.get(friendOther(f));
   const accepted = st.friends.filter(f => f.status === 'accepted').map(mk).filter(Boolean).sort((a, b) => a.display_name.localeCompare(b.display_name, 'pt-BR'));
   const incoming = friendsIncoming().map(mk), sent = st.friends.filter(f => f.status === 'pending' && f.requester === st.uid).map(mk).filter(Boolean);
-  const tabs = [['online', 'Online'], ['all', 'Todos'], ['pending', 'Pendentes' + (incoming.length ? ' ' + incoming.length : '')], ['add', 'Adicionar amigo']];
+  const tabs = [['online', 'Online'], ['all', 'Todos'], ['pending', 'Pendentes' + (incoming.length ? ' ' + incoming.length : '')], ['add', innerWidth <= 760 ? 'Adicionar' : 'Adicionar amigo']];
   const tabBar = el('div', { class: 'fr-tabs', role: 'tablist' }, ...tabs.map(([k, l]) => el('button', { class: 'fr-tab' + (tab === k ? ' on' : '') + (k === 'add' ? ' add' : ''), role: 'tab', 'aria-selected': String(tab === k), onclick: () => setView({ kind: 'friends', id: k }) }, l)));
   const ib = (ic, title, run, cls = '') => el('button', { class: 'icon-btn fr-act ' + cls, title, 'aria-label': title, onclick: e => { e.stopPropagation(); run(); } }, typeof ic === 'string' && ic.startsWith('i-') ? icon(ic) : ic);
   const row = (p, sub, acts) => el('div', { class: 'fr-row', 'data-cu': p.id, role: 'button', tabindex: '0', onclick: () => openProfile(p.id) },
@@ -1611,6 +1611,11 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 31, date: '07/12/2026', title: 'Mais bonitinho no celular', items: [
+    'Abas de amigos cabem certinho na tela',
+    'Campo de adicionar amigo mais confortável de digitar',
+    'Aviso de novidades ocupa uma linha só, sem apertar o texto',
+  ] },
   { id: 30, date: '07/12/2026', title: 'Cada grupo no seu cantinho', items: [
     ['🏠', 'Quem chega no Xodó\'S começa sem servidor e entra quando alguém adiciona'],
     ['👀', 'Você só vê quem está nos mesmos servidores que você, seus amigos e quem já conversa com você no privado'],

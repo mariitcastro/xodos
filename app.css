@@ -1586,3 +1586,16 @@ body.resizing iframe, body.resizing video { pointer-events: none; }
 .pcard2 .pc-top, .pcard2 .pc-body { position: relative; z-index: 1; }
 .pcard2 > .pc-fx { -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 140px, rgba(0,0,0,.12) 215px, rgba(0,0,0,.08) 100%); mask-image: linear-gradient(to bottom, #000 0, #000 140px, rgba(0,0,0,.12) 215px, rgba(0,0,0,.08) 100%); }
 .fr-hello { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 6px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--hot) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--hot) 25%, var(--line)); font-size: 14px; } .fr-hello b { font-size: 15px; }
+
+/* celular: ajustes finos */
+@media (max-width: 760px) {
+  .update-bar { left: 12px; right: 12px; transform: none; max-width: none; padding: 8px 8px 8px 14px; font-size: 14px; }
+  .update-bar > span { flex: 1; min-width: 0; line-height: 1.3; }
+  .frd-head { display: none; }
+  .fr-tabs { gap: 2px; mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); padding-right: 14px; }
+  .fr-tab { font-size: 13.5px; padding: 6px 10px; }
+  .fr-add-box { flex-wrap: wrap; padding: 8px; }
+  .fr-add-box input { flex: 1 1 100%; padding: 6px 6px 8px; }
+  .fr-add-box .btn { flex: 1; justify-content: center; }
+  .tabs { mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent); padding-right: 16px; }
+}
