@@ -7,7 +7,8 @@ if (location.origin === 'https://mariitcastro.github.io' && location.pathname.st
   ipcRenderer.on('xd:pcm', (_e, chunk) => { if (onPcm) onPcm(chunk); });
   ipcRenderer.on('xd:audio-ended', (_e, why) => { if (onEnded) onEnded(String(why || '')); });
   contextBridge.exposeInMainWorld('xodosDesktop', {
-    version: 1,
+    version: 2,
+    appVersion: () => ipcRenderer.invoke('xd:version'),
     sources: () => ipcRenderer.invoke('xd:sources'),
     choose: id => ipcRenderer.invoke('xd:choose', String(id || '')),
     startAudio: opts => ipcRenderer.invoke('xd:audio-start', { hwnd: opts && opts.hwnd ? String(opts.hwnd) : null }),

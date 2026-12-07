@@ -110,6 +110,7 @@ function setupUpdates() {
   setInterval(check, 4 * 60 * 60 * 1000);
 }
 ipcMain.handle('xd:update-status', e => sender(e) && updateReady);
+ipcMain.handle('xd:version', e => sender(e) ? app.getVersion() : '');
 ipcMain.handle('xd:update-install', e => { if (sender(e) && updateReady) { stopAudio(); setImmediate(() => autoUpdater.quitAndInstall(true, true)); } return true; });
 
 app.whenReady().then(() => { setupPermissions(); createWindow(); setupUpdates(); });

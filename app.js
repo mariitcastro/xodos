@@ -2236,11 +2236,29 @@ async function swapMicNow() {
 // escolher o microfone (e a saída de som) rapidinho, pela setinha ao lado do botão Microfone
 async function listDevices(kind) {
   let list = []; try { list = await navigator.mediaDevices.enumerateDevices(); } catch {}
+  // sem permissão o navegador esconde os aparelhos: pede o microfone rapidinho e lista de novo
+  if (!list.some(d => d.kind === kind && d.deviceId && d.deviceId !== 'default' && d.label) && kind !== 'videoinput') {
+    try { const t = await navigator.mediaDevices.getUserMedia({ audio: true }); t.getTracks().forEach(x => x.stop()); list = await navigator.mediaDevices.enumerateDevices(); } catch {}
+  }
   return list.filter(d => d.kind === kind && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
     .map((d, i) => ({ id: d.deviceId, name: (d.label || (kind === 'audioinput' ? 'Microfone ' : 'Saída ') + (i + 1)).replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '') }));
 }
+// app do Windows antigo (até 1.0.2) não mostrava a lista de microfones: oferece atualizar
+const deskOld = () => DESKTOP() && !(window.xodosDesktop.version >= 2);
+function askDeskUpdate() {
+  actionSheet('Pra escolher o microfone, o app do Windows precisa da atualização nova ✨', [{ label: 'Atualizar agora (o app reinicia)', icon: 'i-download', run: async () => {
+    let ready = false; try { ready = window.xodosDesktop.onUpdateReady && await new Promise(r => { window.xodosDesktop.onUpdateReady(() => r(true)); setTimeout(() => r(false), 1500); }); } catch {}
+    if (ready) { if (V.room) leaveRoom(true); window.xodosDesktop.installUpdate(); }
+    else toast('A atualização ainda está baixando. Feche o app no X e abra de novo daqui a 1 minutinho 💖');
+  } }]);
+}
+async function devDiag(where, list) {
+  try { const v = DESKTOP() && window.xodosDesktop.appVersion ? await window.xodosDesktop.appVersion() : DESKTOP() ? 'antigo' : 'web';
+    window.__xodosReport && window.__xodosReport('diag mics: ' + where + ' app=' + v + ' n=' + list.length + ' ids=' + list.filter(d => d.deviceId && d.deviceId !== 'default').length + ' nomes=' + list.filter(d => d.label).length); } catch {}
+}
 async function micPicker() {
   const c = voiceCfg(), mics = await listDevices('audioinput');
+  if (!mics.length) { try { devDiag('setinha', (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput')); } catch {} if (deskOld()) return askDeskUpdate(); }
   const cur = mics.some(m => m.id === c.input) ? c.input : '';
   const pick = (id, name) => { const n = voiceCfg(); n.input = id; saveVoiceCfg(n); V.cfg = n; if (V.room) swapMic(); toast('🎙️ Microfone: ' + name); };
   const acts = [{ label: (cur === '' ? '✓ ' : '') + 'Padrão do aparelho', icon: 'i-mic', run: () => pick('', 'padrão do aparelho') },
@@ -2288,6 +2306,7 @@ function voicePanel() {
     selIn.value = ins.some(d => d.deviceId === c.input) ? c.input : '';
     selOut.replaceChildren(el('option', { value: '', text: 'Padrão do aparelho' }), ...outs.filter(d => d.deviceId && d.deviceId !== 'default').map((d, i) => el('option', { value: d.deviceId, text: label(d, i, 'Saída') })));
     selOut.value = outs.some(d => d.deviceId === c.output) ? c.output : '';
+    if (!ins.some(d => d.deviceId && d.deviceId !== 'default')) { devDiag('config', ins); if (deskOld() && !box.querySelector('.desk-old')) selIn.after(el('div', { class: 'vnote desk-old' }, '⚠️ O app do Windows precisa atualizar pra mostrar os microfones. ', el('button', { class: 'btn small primary', onclick: askDeskUpdate }, 'Atualizar'))); }
     return ins.some(d => d.label);
   };
   selIn.onchange = () => set('input', selIn.value, true);
