@@ -691,15 +691,15 @@ async function moveChannel(sv, ch, to) {
 function renderVoicePanel() {
   const box = $('#voicePanel');
   if (!V.room) return box.replaceChildren();
-  const c = st.channels.find(x => x.id === V.room);
+  const c = st.channels.find(x => x.id === V.room), dmTo = isDmRoom(V.room) ? dmPartner(V.room) : null;
   box.replaceChildren(el('div', { class: 'voice-panel' },
-    el('div', { class: 'row' }, el('div', { class: 't', onclick: () => openRoom(V.room) }, el('b', { text: 'Voz conectada' }), el('small', { text: c ? ((st.servers.find(x => x.id === c.server_id) || {}).name || '') + ' / ' + c.name : '' }), V.screen ? el('small', { class: 'watch-mini', text: '👀 ' + viewersOf(st.uid).length + ' assistindo sua tela' }) : null),
+    el('div', { class: 'row' }, el('div', { class: 't', onclick: () => isDmRoom(V.room) ? setView({ kind: 'dm', id: V.room.slice(3) }) : openRoom(V.room) }, el('b', { text: 'Voz conectada' }), el('small', { text: dmTo ? '📞 Ligação com ' + nameOf(dmTo) : c ? ((st.servers.find(x => x.id === c.server_id) || {}).name || '') + ' / ' + c.name : '' }), V.screen ? el('small', { class: 'watch-mini', text: '👀 ' + viewersOf(st.uid).length + ' assistindo sua tela' }) : null),
       el('button', { class: 'icon-btn on', title: 'Sair da sala', 'aria-label': 'Sair da sala', onclick: () => leaveRoom() }, icon('i-hang'))),
     el('div', { class: 'row' },
       el('button', { class: 'icon-btn' + (V.muted ? ' on' : ''), title: 'Microfone', 'aria-label': 'Microfone', onclick: toggleMute }, icon(V.muted ? 'i-mic-off' : 'i-mic')),
       el('button', { class: 'icon-btn' + (V.deaf ? ' on' : ''), title: 'Som', 'aria-label': 'Som', onclick: toggleDeaf }, icon(V.deaf ? 'i-head-off' : 'i-head')),
-      el('button', { class: 'icon-btn' + (V.cam ? ' on' : ''), title: 'Câmera', 'aria-label': 'Câmera', onclick: toggleCam }, icon(V.cam ? 'i-cam-off' : 'i-cam')),
-      el('button', { class: 'icon-btn' + (V.screen ? ' on' : ''), title: 'Compartilhar tela', 'aria-label': 'Compartilhar tela', onclick: toggleScreen }, icon('i-screen')),
+      dmTo ? null : el('button', { class: 'icon-btn' + (V.cam ? ' on' : ''), title: 'Câmera', 'aria-label': 'Câmera', onclick: toggleCam }, icon(V.cam ? 'i-cam-off' : 'i-cam')),
+      dmTo ? null : el('button', { class: 'icon-btn' + (V.screen ? ' on' : ''), title: 'Compartilhar tela', 'aria-label': 'Compartilhar tela', onclick: toggleScreen }, icon('i-screen')),
       V.screen ? el('button', { class: 'icon-btn', title: 'Trocar tela', 'aria-label': 'Trocar tela', onclick: switchScreen }, icon('i-swap')) : null,
       el('button', { class: 'icon-btn', title: 'Configurar voz', 'aria-label': 'Configurar voz', onclick: openVoiceSettings }, icon('i-gear')))));
 }
@@ -756,7 +756,7 @@ function renderMain() {
   if (!v) return main.replaceChildren(topBar(el('h1', { text: "Xodó'S" })), el('div', { class: 'empty' }, el('b', { text: 'Bem-vindo(a) ♥' }), 'Escolha um canal ao lado.'));
   if (v.kind === 'room') return renderRoom();
   if (v.kind === 'kaka') return renderKaka();
-  let title, topic = null, placeholder;
+  let title, topic = null, placeholder, callBtn = null, dmBar = null;
   if (v.kind === 'channel') {
     const c = st.channels.find(x => x.id === v.id); if (!c) return setView(firstChannel());
     title = el('h1', {}, icon('i-hash'), c.name); topic = el('div', { class: 'topic', text: c.topic }); placeholder = 'Conversar em #' + c.name;
@@ -765,9 +765,12 @@ function renderMain() {
     const p = st.profiles.get(otherOf(t));
     title = el('h1', {}, avatarEl(p, 24), p ? p.display_name : 'Conversa'); placeholder = 'Mensagem para ' + (p ? p.display_name : '');
     topic = el('div', { class: 'topic' }, el('span', { class: 'e2e' }, icon('i-lock'), 'Criptografada de ponta a ponta. Só vocês dois conseguem ler.'));
+    callBtn = el('button', { class: 'icon-btn call-btn', title: 'Ligar para ' + (p ? p.display_name : ''), 'aria-label': 'Ligar', onclick: () => callDm(t.id) }, icon('i-phone'));
+    dmBar = el('div', { class: 'dm-call', id: 'dmCall', 'data-tid': t.id, hidden: true });
   }
   const feed = el('div', { class: 'feed', id: 'feed' });
-  main.replaceChildren(topBar(title, topic), feed, composer(v, placeholder));
+  main.replaceChildren(topBar(title, topic, callBtn), ...(dmBar ? [dmBar] : []), feed, composer(v, placeholder));
+  if (dmBar) drawDmCall();
   ensureMessages(v).then(() => { if (st.view === v) renderFeed(true); });
   feed.append(el('div', { class: 'empty', text: 'Carregando…' }));
 }
@@ -1402,6 +1405,10 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 22, date: '07/12/2026', title: 'Ligação no privado 📞', items: [
+    ['📞', 'Agora dá pra ligar no privado! Toque no telefone lá em cima da conversa'],
+    ['🔔', 'Quem recebe vê um aviso com Atender e Recusar, com sominho de chamada'],
+    ['🔒', 'Só vocês dois entram na ligação']] },
   { id: 21, date: '07/12/2026', title: 'Volume mais forte 🔊', items: [
     ['🔊', 'Aumentar o volume de alguém acima de 100% agora funciona de verdade: em 200% fica bem mais alto (e sem estourar)'],
     ['🎚️', '"Volume das pessoas" em Voz e áudio agora vai até 200%']] },
@@ -2730,6 +2737,7 @@ function joinLobby() {
     .on('presence', { event: 'sync' }, () => { refreshPresence(); if (presenceRaf) return; presenceRaf = setTimeout(() => { presenceRaf = 0; onPresenceSync(); }, 60); })
     .on('broadcast', { event: 'fp' }, ({ payload }) => onFp(payload))
     .on('broadcast', { event: 'sig' }, ({ payload }) => { if (V.peer && V.peer.handle) V.peer.handle(payload); })
+    .on('broadcast', { event: 'ring' }, ({ payload }) => onRing(payload))
     .subscribe(status => { if (status === 'SUBSCRIBED') track(); });
 }
 const oldWarned = new Set();
@@ -2782,6 +2790,7 @@ function onPresenceSync() {
       }
       renderSide(); renderMembers(); renderMeBar(); renderVoicePanel();
       if (st.view && st.view.kind === 'room') renderRoom();
+      drawDmCall();
       syncCalls();
 }
 // transmissões que a pessoa fechou: ela para de receber o vídeo (alivia a internet dela e de quem transmite)
@@ -2985,7 +2994,7 @@ class MiniPeer extends Emitter {
   destroy() { this.destroyed = true; clearInterval(this._timer); Object.values(this.calls).forEach(c => c.close()); }
 }
 async function joinRoom(id) {
-  if (V.room === id) return openRoom(id);
+  if (V.room === id) return isDmRoom(id) ? setView({ kind: 'dm', id: id.slice(3) }) : openRoom(id);
   if (V.joining) return toast('Calma, já estou entrando na sala…');
   V.joining = id; if (st.view && st.view.kind === 'room') renderRoom();
   const slow = setTimeout(() => { if (V.joining === id) toast('Se aparecer um aviso pedindo o microfone, toque em Permitir 🎙️'); }, 6000);
@@ -3010,7 +3019,7 @@ async function joinRoomNow(id) {
   }
   V.room = id; V.muted = false; if (V.deaf) V.deaf = false;
   watch(V.mic, st.uid);
-  track(); chime([440, 660]); renderVoicePanel(); openRoom(id);
+  track(); chime([440, 660]); renderVoicePanel(); if (isDmRoom(id)) { if (!(st.view && st.view.kind === 'dm' && st.view.id === id.slice(3))) setView({ kind: 'dm', id: id.slice(3) }); else drawDmCall(); } else openRoom(id);
 }
 function leaveRoom(quiet) {
   hiddenScreens.clear(); V.focus = null;
@@ -3024,12 +3033,71 @@ function leaveRoom(quiet) {
   if (V.screen) V.screen.getTracks().forEach(t => t.stop());
   V.chain = null; V.mic = null; V.screen = null; V.room = null; V.screens.clear(); delete meters[st.uid];
   track(); if (!quiet) chime([660, 440]);
-  renderVoicePanel(); renderSide(); if (st.view && st.view.kind === 'room') renderRoom();
+  renderVoicePanel(); renderSide(); drawDmCall(); if (st.view && st.view.kind === 'room') renderRoom();
+}
+/* ---------------- ligação no privado: uma "sala" só das duas pessoas da conversa ---------------- */
+const isDmRoom = r => typeof r === 'string' && r.startsWith('dm:');
+const dmThreadOf = r => isDmRoom(r) ? st.threads.find(t => t.id === r.slice(3)) : null;
+const dmPartner = r => { const t = dmThreadOf(r); return t ? otherOf(t) : null; };
+// numa ligação do privado só a outra pessoa da conversa pode conectar
+const roomAllows = uid => !isDmRoom(V.room) || uid === dmPartner(V.room);
+let ringing = null; // ligação que eu fiz e está chamando
+function callDm(tid) {
+  const t = st.threads.find(x => x.id === tid); if (!t) return;
+  const r = 'dm:' + tid, other = otherOf(t);
+  if (V.room === r) return;
+  if (V.room && !isDmRoom(V.room) && !confirm('Sair da sala de voz para ligar?')) return;
+  joinRoom(r).then(() => {
+    if (V.room !== r) return;
+    clearInterval(ringing && ringing.t);
+    const send = () => st.lobby && st.lobby.send({ type: 'broadcast', event: 'ring', payload: { to: other, from: st.uid, tid } });
+    const t0 = Date.now(); send();
+    ringing = { tid, t: setInterval(() => { const p = st.presence[other]; if (V.room !== r || (p && p.room === r) || Date.now() - t0 > 40000) { clearInterval(ringing.t); if (V.room === r && !(p && p.room === r)) toast(nameOf(other) + ' não atendeu 📞'); ringing = null; drawDmCall(); return; } send(); }, 3500) };
+    drawDmCall();
+  });
+}
+let ringBox = null;
+function onRing(pl) {
+  if (!pl || pl.to !== st.uid || !pl.tid) return;
+  if (pl.action === 'no') { if (ringing && ringing.tid === pl.tid) { clearInterval(ringing.t); ringing = null; toast(nameOf(pl.from) + ' não pode atender agora 💔'); if (V.room === 'dm:' + pl.tid) leaveRoom(); } return; }
+  const t = st.threads.find(x => x.id === pl.tid); if (!t || otherOf(t) !== pl.from) return; // só quem é da conversa
+  if (V.room === 'dm:' + pl.tid) return;
+  if (ringBox) { ringBox._seen = Date.now(); return; }
+  const who = st.profiles.get(pl.from);
+  const stop = () => { clearInterval(tone); clearInterval(watchT); if (ringBox) { ringBox.remove(); ringBox = null; } };
+  const answer = () => { stop(); setView({ kind: 'dm', id: pl.tid }); callDm(pl.tid); };
+  const decline = () => { stop(); st.lobby && st.lobby.send({ type: 'broadcast', event: 'ring', payload: { to: pl.from, from: st.uid, tid: pl.tid, action: 'no' } }); };
+  ringBox = el('div', { class: 'ring-box', role: 'alertdialog', 'aria-label': 'Ligação' },
+    avatarEl(who, 64), el('div', { class: 'ring-t' }, el('b', { text: who ? who.display_name : 'Alguém' }), el('small', { text: 'está te ligando 📞' })),
+    el('div', { class: 'ring-acts' }, el('button', { class: 'ring-no', title: 'Recusar', 'aria-label': 'Recusar', onclick: decline }, icon('i-hang')),
+      el('button', { class: 'ring-yes', title: 'Atender', 'aria-label': 'Atender', onclick: answer }, icon('i-mic'))));
+  ringBox._seen = Date.now(); document.body.append(ringBox);
+  chime([659, 784, 988]);
+  const tone = setInterval(() => chime([659, 784, 988]), 2600);
+  // para de tocar se a pessoa desistir (saiu da ligação ou parou de chamar)
+  const watchT = setInterval(() => { const p = st.presence[pl.from]; if (!(p && p.room === 'dm:' + pl.tid) || Date.now() - ringBox._seen > 9000) stop(); }, 1000);
+}
+function drawDmCall() {
+  const box = $('#dmCall'); if (!box) return;
+  const t = st.threads.find(x => x.id === box.dataset.tid); if (!t) return box.replaceChildren();
+  const r = 'dm:' + t.id, other = otherOf(t), op = st.profiles.get(other), pp = st.presence[other];
+  const mine = V.room === r, theirs = !!(pp && pp.room === r);
+  if (!mine && !theirs) { box.hidden = true; return box.replaceChildren(); }
+  box.hidden = false;
+  const person = (p, uid, here) => el('div', { class: 'dmc-p' + (here ? '' : ' away') }, avatarEl(p, 56, { speak: true }), el('small', { text: here ? (p ? p.display_name : '') : 'chamando…' }));
+  if (!mine) return box.replaceChildren(el('div', { class: 'dmc-row' }, person(op, other, true), el('div', { class: 'dmc-t' }, el('b', { text: (op ? op.display_name : 'Alguém') + ' está na ligação' }), el('small', { text: 'Entre pra conversar 💬' })),
+    el('button', { class: 'btn primary', onclick: () => callDm(t.id) }, icon('i-mic'), 'Entrar')));
+  box.replaceChildren(el('div', { class: 'dmc-row' }, person(st.profiles.get(st.uid) || st.me, st.uid, true), person(op, other, theirs),
+    el('div', { class: 'dmc-t' }, el('b', { text: theirs ? 'Em ligação 📞' : 'Chamando ' + (op ? op.display_name : '') + '…' }), el('small', { text: theirs ? 'Só vocês dois escutam' : 'Esperando atender' })),
+    el('div', { class: 'dmc-acts' },
+      el('button', { class: 'icon-btn' + (V.muted ? ' on' : ''), title: 'Microfone', 'aria-label': 'Microfone', onclick: () => { toggleMute(); drawDmCall(); } }, icon(V.muted ? 'i-mic-off' : 'i-mic')),
+      el('button', { class: 'icon-btn' + (V.deaf ? ' on' : ''), title: 'Som', 'aria-label': 'Som', onclick: () => { toggleDeaf(); drawDmCall(); } }, icon(V.deaf ? 'i-head-off' : 'i-head')),
+      el('button', { class: 'icon-btn hang', title: 'Desligar', 'aria-label': 'Desligar', onclick: () => leaveRoom() }, icon('i-hang')))));
 }
 function syncCalls() {
   if (!V.room || !V.peer || !V.peer.open) return;
   refreshPresence();
-  const others = Object.entries(st.presence).filter(([uid, p]) => uid !== st.uid && p.room === V.room && p.peer);
+  const others = Object.entries(st.presence).filter(([uid, p]) => uid !== st.uid && p.room === V.room && p.peer && roomAllows(uid));
   const ids = new Map(others);
   const now = Date.now(); V.missing = V.missing || new Map();
   for (const [key, call] of [...V.calls]) {
@@ -3134,7 +3202,7 @@ function startCall(uid, peerId, kind, stream) {
 function onIncomingCall(call) {
   refreshPresence();
   const meta = call.metadata || {}, uid = meta.uid, p = st.presence[uid];
-  if (!V.room || !p || uid === st.uid || p.room !== V.room || p.peer !== call.peer || !['voice', 'screen', 'cam'].includes(meta.kind)) { try { call.close(); } catch {} return; }
+  if (!V.room || !p || uid === st.uid || p.room !== V.room || p.peer !== call.peer || !roomAllows(uid) || !['voice', 'screen', 'cam'].includes(meta.kind)) { try { call.close(); } catch {} return; }
   if (meta.kind === 'screen' && hiddenScreens.has(uid)) { try { call.close(); } catch {} return; }
   const key = uid + (meta.kind === 'voice' ? ':voice' : meta.kind === 'cam' ? ':cam-in' : ':screen-in');
   if (V.calls.has(key)) closeVCall(key);

@@ -1383,3 +1383,27 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .deco-img.dimg-kespada { background-image: url(assets/kda/espada.webp); } .deco-img.dimg-kcoracao { background-image: url(assets/kda/coracao.webp); }
 .deco-img.dimg-kflecha { background-image: url(assets/kda/flecha.webp); } .deco-img.dimg-kcristal { background-image: url(assets/kda/cristal.webp); }
 .av .deco-kespada, .av .deco-kcoracao, .av .deco-kflecha, .av .deco-kcristal { top: -16%; right: -18%; transform: rotate(10deg); width: calc(var(--s) * .5); height: calc(var(--s) * .5); }
+/* ligação no privado */
+.dm-call { padding: 14px 16px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--hot) 8%, var(--panel)); }
+.dm-call[hidden] { display: none; }
+.dmc-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; max-width: 760px; margin: 0 auto; }
+.dmc-p { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 64px; }
+.dmc-p small { font-size: 11px; color: var(--muted); max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dmc-p.away .av { opacity: .45; animation: dmc-pulse 1.4s ease-in-out infinite; }
+@keyframes dmc-pulse { 50% { transform: scale(.94); } }
+.dmc-t { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 2px; }
+.dmc-t small { color: var(--muted); font-size: 12px; }
+.dmc-acts { display: flex; gap: 8px; }
+.dmc-acts .icon-btn.hang { background: var(--danger); color: #fff; }
+.call-btn { margin-left: auto; }
+.ring-box { position: fixed; z-index: 3000; right: 20px; bottom: 20px; width: min(300px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 20px 50px rgba(0, 0, 0, .45); padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; animation: ring-in .25s ease-out; }
+.ring-box .av { animation: ring-bounce 1.3s ease-in-out infinite; }
+.ring-t { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ring-t small { color: var(--muted); }
+.ring-acts { display: flex; gap: 28px; margin-top: 4px; }
+.ring-acts button { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+.ring-acts button svg { width: 24px; height: 24px; }
+.ring-no { background: var(--danger); } .ring-yes { background: #23a55a; }
+@keyframes ring-in { from { transform: translateY(20px); opacity: 0; } }
+@keyframes ring-bounce { 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .ring-box, .ring-box .av, .dmc-p.away .av { animation: none; } }
