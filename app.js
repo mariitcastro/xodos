@@ -585,8 +585,34 @@ function renderShell() {
     el('aside', { class: 'side' }, el('div', { class: 'side-head', id: 'sideHead' }), el('div', { class: 'side-list', id: 'sideList' }), el('div', { id: 'voicePanel' }), el('div', { class: 'me-bar', id: 'meBar' })),
     el('main', { class: 'main', id: 'main' }),
     el('aside', { class: 'members', id: 'members', 'aria-label': 'Membros' }),
-    el('div', { class: 'scrim', onclick: () => $('#app').classList.remove('show-nav', 'show-members') })),
+    el('div', { class: 'scrim', onclick: () => $('#app').classList.remove('show-nav', 'show-members') }),
+    resizer('side'), resizer('mem')),
     el('div', { id: 'audios', hidden: true }));
+  applyWidths();
+}
+// barras laterais ajustáveis (arraste a borda, igual ao Discord; dois cliques volta ao normal)
+const WIDTHS = { side: [248, 190, 420], mem: [248, 200, 420] };
+const savedWidths = () => { try { return JSON.parse(localStorage.getItem('xodos-widths') || '{}') || {}; } catch { return {}; } };
+function applyWidths() {
+  const w = savedWidths(), r = document.documentElement.style;
+  for (const k of Object.keys(WIDTHS)) { const [d, mn, mx] = WIDTHS[k], v = Math.min(mx, Math.max(mn, +w[k] || d)); r.setProperty('--' + k + '-w', v + 'px'); }
+}
+function resizer(kind) {
+  const h = el('div', { class: 'resizer rz-' + kind, role: 'separator', 'aria-orientation': 'vertical', 'aria-label': kind === 'side' ? 'Ajustar largura da lista de canais' : 'Ajustar largura da lista de membros', title: 'Arraste para ajustar (dois cliques volta ao normal)', tabindex: '0' });
+  const set = v => { const [, mn, mx] = WIDTHS[kind]; v = Math.round(Math.min(mx, Math.max(mn, v))); document.documentElement.style.setProperty('--' + kind + '-w', v + 'px'); return v; };
+  const save = v => { const w = savedWidths(); if (v == null) delete w[kind]; else w[kind] = v; try { localStorage.setItem('xodos-widths', JSON.stringify(w)); } catch {} };
+  const cur = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--' + kind + '-w')) || WIDTHS[kind][0];
+  h.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return; e.preventDefault(); h.setPointerCapture(e.pointerId);
+    const app = $('#app'), left = app.getBoundingClientRect().left, rail = ($('#rail') || {}).offsetWidth || 72; let last = cur();
+    document.body.classList.add('resizing'); h.classList.add('on');
+    const move = ev => { last = set(kind === 'side' ? ev.clientX - left - rail : app.getBoundingClientRect().right - ev.clientX); };
+    const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); document.body.classList.remove('resizing'); h.classList.remove('on'); save(last); };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+  h.addEventListener('dblclick', () => { set(WIDTHS[kind][0]); save(null); });
+  h.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 16 : e.key === 'ArrowLeft' ? -16 : 0; if (!d) return; e.preventDefault(); save(set(cur() + (kind === 'side' ? d : -d))); });
+  return h;
 }
 function renderAll() { renderRail(); renderSide(); renderVoicePanel(); renderMeBar(); renderMembers(); updateTitle(); }
 function updateTitle() { const mc = [...st.mentions.values()].reduce((a, b) => a + b, 0); const n = mc || st.unread.size; document.title = (n ? `(${n}) ` : '') + "Xodó'S"; const m = $('.top .menu'); if (m) m.classList.toggle('dot', n > 0); }
@@ -1407,6 +1433,10 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 25, date: '07/12/2026', title: 'Barras laterais ajustáveis ↔️', items: [
+    ['↔️', 'Arraste a borda da lista de canais ou da lista de membros pra deixar mais larga ou mais estreita, igual ao Discord'],
+    ['💾', 'O tamanho fica salvo'],
+    ['🖱️', 'Dois cliques na borda voltam ao tamanho normal']] },
   { id: 24, date: '07/12/2026', title: 'Ligação no privado completa 🎥', items: [
     ['🎥', 'Agora dá pra ligar a câmera e compartilhar a tela nas ligações do privado'],
     ['🎙️', 'Os mesmos controles da sala de voz: escolher o microfone, apertar pra falar, som, qualidade da tela e configurações de áudio'],
