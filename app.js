@@ -3394,8 +3394,8 @@ const SHARE_PRESETS = {
   text: { label: '📄 Tela parada', desc: 'Máxima nitidez para ler texto, sites e documentos.', fps: 15, w: 1920, h: 1080, hint: 'detail', bitrate: 2500000, keep: 'maintain-resolution' }
 };
 // qualidade da transmissão escolhida pela pessoa (igual ao Discord): resolução e quadros por segundo
-const SHARE_RES = new Map([['auto', ['Automática']], ['480', ['480p', 854, 480]], ['720', ['720p', 1280, 720]], ['1080', ['1080p', 1920, 1080]], ['src', ['Original', 2560, 1440]]]);
-const SHARE_FPS = new Map([['auto', 'Automático'], ['15', '15 FPS'], ['30', '30 FPS'], ['60', '60 FPS']]);
+const SHARE_RES = new Map([['auto', ['Auto']], ['480', ['480p', 854, 480]], ['720', ['720p', 1280, 720]], ['1080', ['1080p', 1920, 1080]], ['src', ['Original', 2560, 1440]]]);
+const SHARE_FPS = new Map([['auto', 'Auto'], ['15', '15'], ['30', '30'], ['60', '60']]);
 const shareQ = () => { try { const q = JSON.parse(localStorage.getItem('xodos-share-q') || '{}') || {}; return { r: SHARE_RES.has(String(q.r)) ? String(q.r) : 'auto', f: SHARE_FPS.has(String(q.f)) ? String(q.f) : 'auto' }; } catch { return { r: 'auto', f: 'auto' }; } };
 function sharePreset(kind) {
   const pr = { ...(SHARE_PRESETS[kind] || SHARE_PRESETS.game) }, q = shareQ();
@@ -3411,8 +3411,8 @@ function shareQualityPicker(onChange) {
     const set = (k, v) => { try { localStorage.setItem('xodos-share-q', JSON.stringify({ ...q, [k]: v })); } catch {} draw(); onChange && onChange(); };
     const row = (title, k, opts) => el('div', { class: 'share-audio', role: 'radiogroup', 'aria-label': title },
       ...[...opts].map(([v, lab]) => el('button', { type: 'button', class: 'chip' + (q[k] === v ? ' on' : ''), role: 'radio', 'aria-checked': String(q[k] === v), onclick: () => set(k, v) }, Array.isArray(lab) ? lab[0] : lab)));
-    box.replaceChildren(el('div', { class: 'preview', text: 'Resolução' }), row('Resolução', 'r', SHARE_RES), el('div', { class: 'preview', text: 'Quadros por segundo' }), row('Quadros por segundo', 'f', SHARE_FPS),
-      el('p', { class: 'vnote', text: q.r === 'src' || (q.r === '1080' && q.f === '60') ? '⚡ Qualidade alta pesa mais na internet de quem transmite e de quem assiste. Se travar, diminua.' : 'Automática escolhe o melhor para o tipo de transmissão.' }));
+    box.replaceChildren(el('div', { class: 'preview', text: 'Resolução' }), row('Resolução', 'r', SHARE_RES), el('div', { class: 'preview', text: 'Quadros por segundo (FPS)' }), row('Quadros por segundo', 'f', SHARE_FPS),
+      el('p', { class: 'vnote', text: q.r === 'src' || (q.r === '1080' && q.f === '60') ? '⚡ Qualidade alta pesa mais na internet de quem transmite e de quem assiste. Se travar, diminua.' : 'No Auto, a qualidade se ajusta ao tipo de transmissão.' }));
   };
   draw(); return box;
 }
@@ -3455,7 +3455,7 @@ async function toggleScreen() {
   const tipEl = el('p', { class: 'vnote' });
   const modes = el('div', { class: 'share-audio', role: 'radiogroup', 'aria-label': 'Som da transmissão' });
   const drawModes = () => {
-    modes.replaceChildren(...(desk ? [['window', '🎮 Só o programa'], ['system', '🔊 Computador (sem a call)'], ['none', '🔇 Sem som']] : [['window', '🎮 Só o jogo'], ['tab', '🌐 Aba do navegador'], ['system', '🔊 Computador todo'], ['none', '🔇 Sem som']]).map(([k, label]) =>
+    modes.replaceChildren(...(desk ? [['window', '🎮 Só o programa'], ['system', '🔊 Computador'], ['none', '🔇 Sem som']] : [['window', '🎮 Só o jogo'], ['tab', '🌐 Aba do navegador'], ['system', '🔊 Computador todo'], ['none', '🔇 Sem som']]).map(([k, label]) =>
       el('button', { type: 'button', class: 'chip' + (mode === k ? ' on' : ''), role: 'radio', 'aria-checked': String(mode === k), onclick: () => { mode = k; try { localStorage.setItem('xodos-share-audio', k); } catch {} drawModes(); } }, label)));
     tipEl.textContent = '🔊 ' + tips[mode];
   };

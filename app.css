@@ -1412,3 +1412,10 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: v
 .icon-btn.q-btn { font-weight: 800; font-size: 11px; letter-spacing: .02em; }
 .btn .q-hd { font-size: 12px; font-weight: 800; border: 1.5px solid currentColor; border-radius: 4px; padding: 0 3px; line-height: 1.3; }
 .sheet { max-height: 92vh; overflow-y: auto; }
+.sheet > * { flex-shrink: 0; }
+/* seletor segmentado (som e qualidade da transmissão) */
+.share-audio { display: flex; flex-wrap: nowrap; gap: 3px; padding: 3px; margin: 0 4px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); }
+.share-audio .chip { flex: 1 1 0; min-width: 0; padding: 8px 6px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-weight: 700; font-size: 13px; line-height: 1.25; white-space: normal; text-align: center; cursor: pointer; box-shadow: none; transition: background .15s, color .15s; }
+.share-audio .chip:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.share-audio .chip.on { background: var(--hot); color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.share-audio .chip:focus-visible { outline: 2px solid var(--hot); outline-offset: 1px; }
