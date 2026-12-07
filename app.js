@@ -1586,7 +1586,7 @@ function renderFriends() {
     const sug = members().filter(p => p.id !== st.uid && friendState(p.id) === 'none').sort((a, b) => a.display_name.localeCompare(b.display_name, 'pt-BR'));
     if (sug.length) { body.append(el('div', { class: 'cat' }, 'Pessoas do Xodó\'S — ' + sug.length)); sug.forEach(p => body.append(row(p, '@' + p.username, [el('button', { class: 'btn small primary', onclick: e => { e.stopPropagation(); friendRequest(p.id); } }, '+ Adicionar')]))); }
   }
-  $('#main').replaceChildren(topBar(el('div', { class: 'fr-head' }, icon('i-users'), el('h1', { text: 'Amigos' })), tabBar), body);
+  $('#main').replaceChildren(topBar(el('div', { class: 'frd-head' }, icon('i-users'), el('h1', { text: 'Amigos' })), tabBar), body);
 }
 async function startDm(uid) {
   const { data, error } = await sb.rpc('open_dm', { other: uid });
