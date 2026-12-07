@@ -103,7 +103,7 @@ function setupUpdates() {
   if (!app.isPackaged) return;
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('error', err => console.warn('atualização', err && err.message));
+  autoUpdater.on('error', err => { console.warn('atualização', err && err.message); try { if (win && !win.isDestroyed()) win.webContents.send('xd:update-error', String(err && err.message || err).slice(0, 300)); } catch {} });
   autoUpdater.on('update-downloaded', () => { updateReady = true; if (win && !win.isDestroyed()) win.webContents.send('xd:update-ready'); });
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
   setTimeout(check, 15000);

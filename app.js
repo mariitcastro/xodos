@@ -4081,6 +4081,7 @@ setTimeout(checkUpdate, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 2000); });
 
 /* app de Windows: a "casca" do app se atualiza sozinha; quando a nova estiver baixada, oferece reiniciar */
+if (DESKTOP() && typeof window.xodosDesktop.onUpdateError === 'function') window.xodosDesktop.onUpdateError(m => { window.__xodosReport && window.__xodosReport('diag update: ' + m); });
 if (DESKTOP() && typeof window.xodosDesktop.onUpdateReady === 'function') {
   let shown = false;
   window.xodosDesktop.onUpdateReady(() => {
