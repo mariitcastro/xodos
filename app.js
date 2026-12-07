@@ -16,7 +16,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
 const st = {
   uid: null, email: '', me: null, priv: null,
   profiles: new Map(), channels: [], threads: [], giphyKey: '', servers: [], smembers: new Map(), server: null, lastView: {}, roles: [], mroles: [], mentions: new Map(),
-  view: null, mode: 'server', msgs: new Map(), plain: new Map(), unread: new Set(), dmCount: new Map(),
+  view: null, mode: 'server', msgs: new Map(), plain: new Map(), unread: new Set(), dmCount: new Map(), friends: [],
   presence: {}, online: new Set(), lobby: null, adminUnlocked: false, db: null
 };
 const V = { cam: null, cams: new Map(), camVideos: new Map(), camFacing: 'user', pttDown: false, chatOpen: false, chatUnread: 0, lastWatch: '', screenNoAudio: new Set(), screenAudio: new Map(), screenVideos: new Map(), miniClosed: false, room: null, peer: null, peerId: null, mic: null, screen: null, muted: false, deaf: false,
@@ -586,13 +586,14 @@ function richText(text, sv, authorId) {
   out.push(s0.slice(last)); return out;
 }
 async function loadChannels() { const { data } = await sb.from('channels').select('*').order('position').order('created_at'); st.channels = data || []; }
+async function loadFriends() { const { data } = await sb.from('friendships').select('*'); st.friends = data || []; }
 async function loadThreads() { const { data } = await sb.from('dm_threads').select('*').order('last_at', { ascending: false }); st.threads = data || []; }
 async function loadSettings() { const { data } = await sb.from('settings').select('*'); const g = (data || []).find(s => s.key === 'giphy_key'); st.giphyKey = g ? g.value : ''; }
 const isAdmin = () => st.me && st.me.role === 'admin';
 const members = () => [...st.profiles.values()].filter(p => p.approved);
 const pending = () => [...st.profiles.values()].filter(p => !p.approved);
 const otherOf = t => t.user_a === st.uid ? t.user_b : t.user_a;
-const vkey = v => v ? (v.kind === 'room' ? 'c' : v.kind[0]) + ':' + v.id : '';
+const vkey = v => v ? (v.kind === 'room' ? 'c' : v.kind === 'friends' ? 'f' : v.kind[0]) + ':' + v.id : '';
 
 /* ---------------- casca do app ---------------- */
 function renderShell() {
@@ -634,7 +635,7 @@ function renderAll() { renderRail(); renderSide(); renderVoicePanel(); renderMeB
 function updateTitle() { const mc = [...st.mentions.values()].reduce((a, b) => a + b, 0); const n = mc || st.unread.size; document.title = (n ? `(${n}) ` : '') + "Xodó'S"; const m = $('.top .menu'); if (m) m.classList.toggle('dot', n > 0); }
 
 function renderRail() {
-  const dmUnread = [...st.unread].filter(k => k.startsWith('d:') || k.startsWith('k:')).length;
+  const dmUnread = [...st.unread].filter(k => k.startsWith('d:') || k.startsWith('k:')).length + friendsIncoming().length;
   const kids = [
     el('button', { class: 'rail-btn' + (st.mode === 'dms' ? ' active' : ''), title: 'Mensagens privadas', 'aria-label': 'Mensagens privadas', onclick: () => { st.mode = 'dms'; renderAll(); } },
       icon('i-chat'), dmUnread ? el('span', { class: 'badge', text: dmUnread }) : null),
@@ -671,10 +672,12 @@ function renderSide() {
       return el('button', { class: 'dm-item' + (vkey(st.view) === k ? ' active' : '') + (st.unread.has(k) ? ' unread' : ''), 'data-cu': p.id, onclick: () => setView({ kind: 'dm', id: t.id }) },
         avatarEl(p, 32, { dot: true }), el('div', { class: 't' }, el('b', { text: p.display_name }), el('small', { text: p.status || '🔒 Criptografada' })));
     });
-    const kk = 'k:kaka';
+    const kk = 'k:kaka', inc = friendsIncoming().length;
+    const friendsBtn = el('button', { class: 'dm-item friends-item' + (st.view && st.view.kind === 'friends' ? ' active' : ''), onclick: () => setView({ kind: 'friends', id: 'all' }) },
+      el('span', { class: 'fr-ico' }, icon('i-users')), el('div', { class: 't' }, el('b', { text: 'Amigos' })), inc ? el('span', { class: 'fr-badge', text: inc }) : null);
     items.unshift(el('button', { class: 'dm-item' + (vkey(st.view) === kk ? ' active' : '') + (st.unread.has(kk) ? ' unread' : ''), onclick: () => setView({ kind: 'kaka', id: 'kaka' }) },
       avatarEl(KAKA, 32), el('div', { class: 't' }, el('b', {}, 'Kaká ', el('span', { class: 'bot-tag', text: 'BOT' })), el('small', { text: 'Recado de boas-vindas 💌' }))));
-    list.replaceChildren(el('div', { class: 'cat' }, 'Conversas'), ...(items.length ? items : [el('p', { class: 'muted', style: 'padding:8px;font-size:13px', text: 'Nenhuma conversa ainda. Clique no + ou no perfil de alguém.' })]));
+    list.replaceChildren(friendsBtn, el('div', { class: 'cat' }, 'Conversas'), ...(items.length ? items : [el('p', { class: 'muted', style: 'padding:8px;font-size:13px', text: 'Nenhuma conversa ainda. Clique no + ou no perfil de alguém.' })]));
     return;
   }
   const sv = curServer();
@@ -786,12 +789,12 @@ function renderMembers() {
 
 /* ---------------- views ---------------- */
 function setView(v) {
-  if (!v || (v.kind !== 'dm' && v.kind !== 'kaka' && !st.channels.some(c => c.id === v.id))) { v = firstChannel(); }
+  if (!v || (v.kind !== 'dm' && v.kind !== 'kaka' && v.kind !== 'friends' && !st.channels.some(c => c.id === v.id))) { v = firstChannel(); }
   if (!v) { st.view = null; renderAll(); return renderMain(); }
   if (st.me && st.me.welcomed === false && v.kind !== 'kaka') { toast('Leia e aceite as regrinhas da Kaká primeiro 💕'); v = { kind: 'kaka', id: 'kaka' }; }
   st.view = v; st.unread.delete(vkey(v)); st.mentions.delete(vkey(v)); st.dmCount.delete(vkey(v));
   $('#app').classList.remove('show-nav');
-  st.mode = (v.kind === 'dm' || v.kind === 'kaka') ? 'dms' : 'server';
+  st.mode = (v.kind === 'dm' || v.kind === 'kaka' || v.kind === 'friends') ? 'dms' : 'server';
   if (st.mode === 'server') { const ch = st.channels.find(c => c.id === v.id); if (ch) { st.server = ch.server_id; st.lastView[ch.server_id] = v; } }
   renderAll(); renderMain(); updateTitle(); renderMini(); trackWatch();
 }
@@ -808,6 +811,7 @@ function renderMain() {
   if (!v) return main.replaceChildren(topBar(el('h1', { text: "Xodó'S" })), el('div', { class: 'empty' }, el('b', { text: 'Bem-vindo(a) ♥' }), 'Escolha um canal ao lado.'));
   if (v.kind === 'room') return renderRoom();
   if (v.kind === 'kaka') return renderKaka();
+  if (v.kind === 'friends') return renderFriends();
   let title, topic = null, placeholder, callBtn = null, dmBar = null;
   if (v.kind === 'channel') {
     const c = st.channels.find(x => x.id === v.id); if (!c) return setView(firstChannel());
@@ -1241,6 +1245,7 @@ function userActs(uid) {
       ? { label: 'Abrir a ligação', icon: 'i-phone', run: () => setView({ kind: 'dm', id: t.id }) }
       : { label: 'Ligar', icon: 'i-phone', run: async () => { const id = await startDm(uid); if (id) callDm(id); } });
     if (V.room && st.presence[uid] && st.presence[uid].room === V.room) acts.push({ label: 'Volume de ' + p.display_name, icon: 'i-speaker', run: () => volumeSheet(uid, 'user') });
+    acts.push(...friendActs(uid));
   }
   if (document.querySelector('.composer textarea')) acts.push({ label: 'Mencionar', icon: 'i-reply', run: () => mentionUser(uid) });
   acts.push('-', { label: 'Copiar nome de usuário', icon: 'i-chat', run: () => copyText('@' + p.username) });
@@ -1389,9 +1394,11 @@ function openProfile(uid) {
     : el('button', { class: 'btn primary', onclick: async () => { close(); startDm(uid); } }, icon('i-chat'), 'Mensagem');
   const more = [];
   if (!p.bot) more.push({ label: 'Copiar nome de usuário', icon: 'i-reply', run: () => copyText('@' + p.username) });
+  if (!p.bot && uid !== st.uid) more.push(...friendActs(uid).map(a => ({ ...a, run: () => { close(); a.run(); } })));
   if (!p.bot && uid !== st.uid && V.room && st.presence[uid] && st.presence[uid].room === V.room) more.push({ label: 'Volume de ' + p.display_name, icon: 'i-speaker', run: () => { close(); volumeSheet(uid, 'user'); } });
   const acts = el('div', { class: 'pc-acts2' }, main,
     !p.bot ? el('button', { class: 'pc-ibtn', title: 'Copiar @' + p.username, 'aria-label': 'Copiar nome de usuário', onclick: () => copyText('@' + p.username) }, el('b', { text: '@' })) : null,
+    !p.bot && uid !== st.uid ? friendChip(uid) : null,
     more.length > 1 ? el('button', { class: 'pc-ibtn', title: 'Mais opções', 'aria-label': 'Mais opções', onclick: () => actionSheet(p.display_name, more) }, el('b', { text: '⋯' })) : null);
   const sv = st.mode === 'server' ? curServer() : null;
   let rolesBox = null;
@@ -1494,6 +1501,92 @@ const audioType = f => AUDIO_EXT[f.type] ? f.type : ({ mp3: 'audio/mpeg', m4a: '
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const parseMmss = v => { const m = String(v || '').trim().match(/^(\d{1,2})(?::(\d{1,2}))?$/); if (!m) return 0; return m[2] != null ? (+m[1]) * 60 + Math.min(59, +m[2]) : +m[1]; };
 
+/* ---------------- amigos (igual ao Discord) ---------------- */
+const friendRow = uid => st.friends.find(f => (f.user_a === uid && f.user_b === st.uid) || (f.user_b === uid && f.user_a === st.uid));
+const friendState = uid => { const f = friendRow(uid); return !f ? 'none' : f.status === 'accepted' ? 'friend' : f.requester === st.uid ? 'sent' : 'incoming'; };
+const friendOther = f => f.user_a === st.uid ? f.user_b : f.user_a;
+const friendsIncoming = () => st.friends.filter(f => f.status === 'pending' && f.requester !== st.uid && st.profiles.get(friendOther(f)));
+async function friendRequest(uid) {
+  const { data, error } = await sb.rpc('friend_request', { other: uid });
+  if (error) return toast('Não deu para mandar o pedido.');
+  await loadFriends(); renderFriendsAll();
+  toast(data === 'accepted' ? '💖 Agora vocês são amigos!' : '📨 Pedido de amizade enviado para ' + nameOf(uid));
+}
+async function friendRemove(uid, msg) {
+  const { error } = await sb.rpc('friend_remove', { other: uid });
+  if (error) return toast('Não deu, tente de novo.');
+  await loadFriends(); renderFriendsAll(); if (msg) toast(msg);
+}
+function friendActs(uid) {
+  const s = friendState(uid), n = nameOf(uid);
+  if (s === 'none') return [{ label: 'Adicionar amigo', icon: 'i-plus', run: () => friendRequest(uid) }];
+  if (s === 'incoming') return [{ label: 'Aceitar pedido de amizade', icon: 'i-plus', run: () => friendRequest(uid) }, { label: 'Recusar pedido', icon: 'i-x', run: () => friendRemove(uid, 'Pedido recusado') }];
+  if (s === 'sent') return [{ label: 'Cancelar pedido de amizade', icon: 'i-x', run: () => friendRemove(uid, 'Pedido cancelado') }];
+  return [{ label: 'Remover amizade', icon: 'i-x', danger: true, run: () => actionSheet('Remover ' + n + ' dos amigos?', [{ label: 'Sim, remover', icon: 'i-x', danger: true, run: () => friendRemove(uid, n + ' saiu da sua lista de amigos') }]) }];
+}
+function friendChip(uid) {
+  const s = friendState(uid);
+  const lab = { none: '+ Amigo', sent: 'Pedido enviado', incoming: 'Aceitar amizade', friend: '💖 Amigos' }[s];
+  return el('button', { class: 'pc-fbtn fr-' + s, title: s === 'friend' ? 'Vocês são amigos' : lab, onclick: e => { e.stopPropagation(); if (s === 'none' || s === 'incoming') friendRequest(uid); else actionSheet(nameOf(uid), friendActs(uid)); } }, lab);
+}
+function renderFriendsAll() { renderRail(); renderSide(); if (st.view && st.view.kind === 'friends') renderFriends(); }
+let frLastToast = 0;
+async function onFriendChange(p) {
+  const row = p.new && p.new.user_a ? p.new : null;
+  const before = row ? friendState(friendOther(row)) : null;
+  await loadFriends();
+  if (row && row.requester !== st.uid) {
+    const other = friendOther(row), now = friendState(other);
+    if (now === 'incoming' && before !== 'incoming' && Date.now() - frLastToast > 1500) { frLastToast = Date.now(); toast('📨 ' + nameOf(other) + ' quer ser sua amiga(o)! Veja em Amigos'); msgPing('dm'); }
+  }
+  if (row && row.requester === st.uid && row.status === 'accepted' && before === 'sent') toast('💖 ' + nameOf(friendOther(row)) + ' aceitou seu pedido de amizade!');
+  renderFriendsAll();
+}
+function renderFriends() {
+  const tab = st.view.id || 'online';
+  const mk = f => st.profiles.get(friendOther(f));
+  const accepted = st.friends.filter(f => f.status === 'accepted').map(mk).filter(Boolean).sort((a, b) => a.display_name.localeCompare(b.display_name, 'pt-BR'));
+  const incoming = friendsIncoming().map(mk), sent = st.friends.filter(f => f.status === 'pending' && f.requester === st.uid).map(mk).filter(Boolean);
+  const tabs = [['online', 'Online'], ['all', 'Todos'], ['pending', 'Pendentes' + (incoming.length ? ' ' + incoming.length : '')], ['add', 'Adicionar amigo']];
+  const tabBar = el('div', { class: 'fr-tabs', role: 'tablist' }, ...tabs.map(([k, l]) => el('button', { class: 'fr-tab' + (tab === k ? ' on' : '') + (k === 'add' ? ' add' : ''), role: 'tab', 'aria-selected': String(tab === k), onclick: () => setView({ kind: 'friends', id: k }) }, l)));
+  const ib = (ic, title, run, cls = '') => el('button', { class: 'icon-btn fr-act ' + cls, title, 'aria-label': title, onclick: e => { e.stopPropagation(); run(); } }, typeof ic === 'string' && ic.startsWith('i-') ? icon(ic) : ic);
+  const row = (p, sub, acts) => el('div', { class: 'fr-row', 'data-cu': p.id, role: 'button', tabindex: '0', onclick: () => openProfile(p.id) },
+    avatarEl(p, 36, { dot: true }), el('div', { class: 't' }, el('b', {}, nameNode(p, p.display_name)), el('small', { text: sub })), el('div', { class: 'fr-acts' }, ...acts));
+  const friendActsRow = p => [ib('i-chat', 'Mandar mensagem', () => startDm(p.id)), ib('i-phone', 'Ligar', async () => { const id = await startDm(p.id); if (id) callDm(id); }), ib(el('b', { text: '⋯' }), 'Mais opções', () => actionSheet(p.display_name, friendActs(p.id)))];
+  const status = p => st.online.has(p.id) ? (p.status || 'Online') : 'Offline';
+  const body = el('div', { class: 'fr-body' });
+  const empty = (emoji, txt) => el('div', { class: 'empty fr-empty' }, el('div', { class: 'fr-emoji', text: emoji }), el('span', { text: txt }));
+  if (tab === 'online' || tab === 'all') {
+    const list = tab === 'online' ? accepted.filter(p => st.online.has(p.id)) : accepted;
+    body.append(el('div', { class: 'cat' }, (tab === 'online' ? 'Online — ' : 'Todos os amigos — ') + list.length));
+    if (list.length) list.forEach(p => body.append(row(p, status(p), friendActsRow(p))));
+    else body.append(empty(tab === 'online' ? '🌙' : '🫂', tab === 'online' ? 'Nenhum amigo online agora.' : 'Você ainda não adicionou ninguém. Vá em "Adicionar amigo" 💖'));
+  } else if (tab === 'pending') {
+    body.append(el('div', { class: 'cat' }, 'Pedidos recebidos — ' + incoming.length));
+    incoming.forEach(p => body.append(row(p, 'Quer ser sua amiga(o)', [ib('✓', 'Aceitar', () => friendRequest(p.id), 'ok'), ib('i-x', 'Recusar', () => friendRemove(p.id, 'Pedido recusado'), 'no')])));
+    body.append(el('div', { class: 'cat' }, 'Pedidos enviados — ' + sent.length));
+    sent.forEach(p => body.append(row(p, 'Esperando resposta', [ib('i-x', 'Cancelar pedido', () => friendRemove(p.id, 'Pedido cancelado'), 'no')])));
+    if (!incoming.length && !sent.length) body.append(empty('📭', 'Nenhum pedido pendente.'));
+  } else {
+    const inp = el('input', { type: 'text', placeholder: 'Digite o nome de usuário, ex.: @bia', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Nome de usuário' });
+    const go = () => {
+      const q = inp.value.trim().replace(/^@/, '').toLowerCase(); if (!q) return;
+      const p = members().find(x => x.username.toLowerCase() === q);
+      if (!p) return toast('Não achei ninguém com esse nome de usuário 🤔');
+      if (p.id === st.uid) return toast('Essa é você 😄');
+      const s = friendState(p.id);
+      if (s === 'friend') return toast('Vocês já são amigos 💖');
+      if (s === 'sent') return toast('Você já mandou pedido para ' + p.display_name);
+      inp.value = ''; friendRequest(p.id);
+    };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    body.append(el('div', { class: 'fr-add' }, el('b', { text: 'Adicionar amigo' }), el('small', { class: 'muted', text: 'Você pode adicionar pelo nome de usuário de alguém do Xodó\'S.' }),
+      el('div', { class: 'fr-add-box' }, inp, el('button', { class: 'btn primary', onclick: go }, 'Enviar pedido'))));
+    const sug = members().filter(p => p.id !== st.uid && friendState(p.id) === 'none').sort((a, b) => a.display_name.localeCompare(b.display_name, 'pt-BR'));
+    if (sug.length) { body.append(el('div', { class: 'cat' }, 'Pessoas do Xodó\'S — ' + sug.length)); sug.forEach(p => body.append(row(p, '@' + p.username, [el('button', { class: 'btn small primary', onclick: e => { e.stopPropagation(); friendRequest(p.id); } }, '+ Adicionar')]))); }
+  }
+  $('#main').replaceChildren(topBar(el('div', { class: 'fr-head' }, icon('i-users'), el('h1', { text: 'Amigos' })), tabBar), body);
+}
 async function startDm(uid) {
   const { data, error } = await sb.rpc('open_dm', { other: uid });
   if (error) return toast('Não deu para abrir a conversa.');
@@ -1518,6 +1611,11 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 28, date: '07/12/2026', title: 'Amigos 🫂', items: [
+    ['🫂', 'Agora tem lista de amigos! Em Mensagens, toque em "Amigos" lá em cima'],
+    ['📨', 'Adicione pelo nome de usuário, pela lista de pessoas, pelo perfil ou clicando com o botão direito em alguém'],
+    ['🔔', 'Pedidos recebidos aparecem em "Pendentes", com aviso e o numerozinho vermelho'],
+    ['💬', 'Na lista dá pra mandar mensagem ou ligar pro amigo com um clique']] },
   { id: 27, date: '07/12/2026', title: 'Apito e fotos de mensagem 🔔', items: [
     ['🔔', 'Novo som de mensagem: apita quando alguém te manda mensagem no privado ou te marca, mesmo com o app minimizado'],
     ['🖼️', 'Quem te mandou mensagem no privado aparece com a foto lá em cima, na barra dos servidores, com o número de mensagens (igual ao Discord)'],
@@ -2870,6 +2968,7 @@ function subscribeDb() {
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'dm_messages' }, p => removeMessage(p.old.id))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'channels' }, async () => { await loadChannels(); renderSide(); if (st.view && st.view.kind !== 'dm' && !st.channels.some(c => c.id === st.view.id)) setView(firstChannel()); })
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dm_threads' }, async () => { await loadThreads(); renderSide(); })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, p => onFriendChange(p))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'servers' }, () => refreshServers())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'server_members' }, () => refreshServers())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'roles' }, () => refreshRoles())
@@ -3854,7 +3953,7 @@ setInterval(ensureTick, 1000);
 /* ---------------- início ---------------- */
 async function startApp() {
   renderShell();
-  await Promise.all([loadProfiles(), loadServers(), loadChannels(), loadThreads(), loadSettings(), loadRoles()]);
+  await Promise.all([loadProfiles(), loadServers(), loadChannels(), loadThreads(), loadSettings(), loadRoles(), loadFriends().catch(() => {})]);
   if (isAdmin()) { const { data } = await sb.rpc('admin_unlocked'); st.adminUnlocked = !!data; }
   subscribeDb(); joinLobby(); restoreLook();
   renderAll();
