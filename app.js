@@ -1401,6 +1401,9 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 19, date: '07/12/2026', title: 'Tema salvo na conta 🎨', items: [
+    ['🎨', 'O tema escolhido agora fica salvo na sua conta: não volta mais pro padrão quando você fecha o app'],
+    ['💻', 'E vale em todo aparelho: escolheu no PC, aparece igual no celular']] },
   { id: 18, date: '07/12/2026', title: 'Privado mais reservado 🤫', items: [
     ['💬', 'Nas conversas privadas não aparece mais a lista de quem está online']] },
   { id: 17, date: '07/12/2026', title: 'Atalho agora é Ctrl+R ⌨️', items: [
@@ -1636,7 +1639,7 @@ function profileEditor() {
     if (!String(draft.display_name || '').trim()) return err.textContent = 'Escreva um nome de exibição.';
     busy(save, true, 'Salvando…'); let saved = false;
     try {
-      const sty = styleOf({ style: draft.style }), cleanStyle = { font: sty.font, eff: sty.eff, c1: sty.c1, c2: sty.c2, deco: sty.deco, frame: sty.frame, fx: sty.fx }; if (sty.ac && (files.avatar ? files.avatar.type === 'image/gif' : draft.avatar_path)) cleanStyle.ac = sty.ac; if (draft.style.p && draft.style.a) { cleanStyle.p = sty.p; cleanStyle.a = sty.a; }
+      const sty = styleOf({ style: draft.style }), cleanStyle = { font: sty.font, eff: sty.eff, c1: sty.c1, c2: sty.c2, deco: sty.deco, frame: sty.frame, fx: sty.fx }; const st0 = st.me.style || {}; if (THEME_KEYS.includes(st0.th)) cleanStyle.th = st0.th; if (st0.sn === 0 || st0.sn === 1) cleanStyle.sn = st0.sn; if (sty.ac && (files.avatar ? files.avatar.type === 'image/gif' : draft.avatar_path)) cleanStyle.ac = sty.ac; if (draft.style.p && draft.style.a) { cleanStyle.p = sty.p; cleanStyle.a = sty.a; }
       const upd = { display_name: draft.display_name.trim(), username: u, status: (draft.status || '').trim(), bio: (draft.bio || '').trim(), pronouns: (draft.pronouns || '').trim().slice(0, 40), style: cleanStyle }, old = [];
       for (const kind of ['avatar', 'banner']) {
         const col = kind + '_path';
@@ -2102,20 +2105,36 @@ function syncSnow() {
   if (want && !cur && document.body) document.body.append(el('div', { class: 'snowfall', 'aria-hidden': 'true' }, el('i', { class: 's1' }), el('i', { class: 's2' })));
   else if (!want && cur) cur.remove();
 }
+// o tema também fica guardado na conta (style.th / style.sn): se o aparelho esquecer ao fechar, ele volta sozinho
+const THEME_KEYS = ['light', 'dark', 'aqua', 'oceano', 'lavanda', 'menta', 'primavera', 'verao', 'outono', 'inverno', 'pordosol', 'meianoite', 'natal', 'natal-dia', 'auto'];
+let lookT = null;
+function saveLook() {
+  clearTimeout(lookT);
+  lookT = setTimeout(async () => {
+    if (!st.me) return;
+    const style = { ...(st.me.style || {}), th: currentTheme(), sn: snowOn() ? 1 : 0 };
+    try { await updateMe({ style }); const p = st.profiles.get(st.uid); if (p) p.style = style; } catch (e) { console.warn('tema', e); }
+  }, 600);
+}
+function restoreLook() {
+  const s0 = (st.me && st.me.style) || {};
+  if (s0.sn === 0 || s0.sn === 1) { try { localStorage.setItem('xodos-snow', s0.sn ? 'on' : 'off'); } catch {} }
+  if (THEME_KEYS.includes(s0.th) && s0.th !== currentTheme()) applyTheme(s0.th); else syncSnow();
+}
 function themePanel() {
   const opts = [['light', 'Rosinha 🎀', 'Clarinho, com corações e lacinhos'], ['dark', 'Noite rosa 🌙', 'Escurinho e aconchegante'],
     ['aqua', 'Aqua Splash 🌊', 'Água fresquinha, azul e turquesa'], ['oceano', 'Oceano 🐚', 'Fundo do mar à noite'], ['lavanda', 'Lavanda 💜', 'Lilás clarinho e florzinhas'],
     ['menta', 'Menta 🌿', 'Verdinho calmo, com folhinhas'], ['primavera', 'Primavera 🌸', 'Florzinhas, verde e rosinha'], ['verao', 'Verão ☀️', 'Sol, mar e um degradê quentinho'], ['outono', 'Outono 🍂', 'Folhas caindo, laranja e caramelo'], ['inverno', 'Inverno ❄️', 'Azul-gelo, branquinho e floquinhos'], ['pordosol', 'Pôr do sol 🌅', 'Laranja, coral e dourado'], ['meianoite', 'Meia-noite 🌌', 'Azul profundo e estrelinhas'], ['natal', 'Natalino 🎄', 'Neve, luzinhas e gorrinho do Papai Noel'], ['natal-dia', 'Natal de dia ☃️', 'Azul-gelo e vermelho, com neve e gorrinho'], ['auto', 'Automático', 'Segue o seu aparelho']];
   const grid = el('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Tema' });
   const snow = el('input', { type: 'checkbox' }); snow.checked = snowOn();
-  snow.onchange = () => { try { localStorage.setItem('xodos-snow', snow.checked ? 'on' : 'off'); } catch {} syncSnow(); };
+  snow.onchange = () => { try { localStorage.setItem('xodos-snow', snow.checked ? 'on' : 'off'); } catch {} syncSnow(); saveLook(); };
   const snowRow = el('label', { class: 'snow-toggle' }, snow, '❄️ Neve caindo na tela');
-  const draw = () => { snowRow.hidden = !/^natal/.test(currentTheme()); grid.replaceChildren(...opts.map(([k, name, desc]) => el('button', { class: 'theme-opt' + (currentTheme() === k ? ' active' : ''), role: 'radio', 'aria-checked': String(currentTheme() === k), onclick: () => { applyTheme(k); draw(); } },
+  const draw = () => { snowRow.hidden = !/^natal/.test(currentTheme()); grid.replaceChildren(...opts.map(([k, name, desc]) => el('button', { class: 'theme-opt' + (currentTheme() === k ? ' active' : ''), role: 'radio', 'aria-checked': String(currentTheme() === k), onclick: () => { applyTheme(k); draw(); saveLook(); } },
     el('div', { class: 'theme-prev ' + k, 'aria-hidden': 'true' }, el('i', { class: 'r' }), el('i', { class: 's' }), el('div', { class: 'c' }, el('span'), el('span'), el('span'))),
     el('b', { text: name }), el('small', { text: desc })))); };
   draw();
   return el('div', { class: 'field', style: 'gap:14px' }, el('h3', { class: 'section-title', text: 'Tema' }), grid, snowRow,
-    el('p', { class: 'muted', style: 'margin:0;font-size:13px', text: 'A escolha fica salva neste aparelho.' }));
+    el('p', { class: 'muted', style: 'margin:0;font-size:13px', text: 'A escolha fica salva na sua conta: continua igual quando você fechar e abrir o app.' }));
 }
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (currentTheme() === 'auto') applyTheme('auto'); });
 applyTheme(currentTheme());
@@ -3538,7 +3557,7 @@ async function startApp() {
   renderShell();
   await Promise.all([loadProfiles(), loadServers(), loadChannels(), loadThreads(), loadSettings(), loadRoles()]);
   if (isAdmin()) { const { data } = await sb.rpc('admin_unlocked'); st.adminUnlocked = !!data; }
-  subscribeDb(); joinLobby();
+  subscribeDb(); joinLobby(); restoreLook();
   renderAll();
   const firstTime = !st.me.welcomed;
   if (firstTime) { setView({ kind: 'kaka', id: 'kaka' }); chime([523, 659, 784]); }

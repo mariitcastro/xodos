@@ -36,6 +36,8 @@ function createWindow() {
   // fica só no Xodó'S; links de fora abrem no navegador
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!fromSite(url)) { e.preventDefault(); if (/^https?:\/\//.test(url)) shell.openExternal(url); } });
+  // grava o que o site guardou (tema, preferências) antes de fechar: o Chromium escreve isso no disco com atraso
+  win.on('close', () => { try { session.defaultSession.flushStorageData(); } catch {} });
   win.on('closed', () => { stopAudio(); win = null; });
 }
 
@@ -110,4 +112,5 @@ ipcMain.handle('xd:update-install', e => { if (sender(e) && updateReady) { stopA
 
 app.whenReady().then(() => { setupPermissions(); createWindow(); setupUpdates(); });
 app.on('window-all-closed', () => { stopAudio(); app.quit(); });
-app.on('before-quit', stopAudio);
+app.on('before-quit', () => { try { session.defaultSession.flushStorageData(); } catch {} stopAudio(); });
+setInterval(() => { try { session.defaultSession.flushStorageData(); } catch {} }, 60 * 1000);
