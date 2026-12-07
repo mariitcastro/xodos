@@ -156,7 +156,8 @@ const DECOS = { '': { label: 'Nenhuma', e: '' }, laco: { label: 'Laço', e: '�
   folha: { label: 'Folhinha', e: '🍂' }, abobora: { label: 'Abóbora', e: '🎃' }, floco: { label: 'Floco de neve', e: '❄️' }, boneco: { label: 'Boneco de neve', e: '⛄' },
   abelha: { label: 'Abelhinha', e: '🐝' }, mirtilo: { label: 'Mirtilo', e: '🫐' }, lavanda: { label: 'Lavanda', e: '🪻' },
   dino: { label: 'Pescoçudo', img: 'bronto' }, rex: { label: 'Rex', img: 'rex' }, stego: { label: 'Estego', img: 'stego' }, trice: { label: 'Tricerátops', img: 'trice' },
-  piu: { label: 'Dino piu-piu', img: 'piu' }, ptero: { label: 'Pterossauro', img: 'ptero' }, mamae: { label: 'Mamãe e ovinhos', img: 'mamae' } };
+  piu: { label: 'Dino piu-piu', img: 'piu' }, ptero: { label: 'Pterossauro', img: 'ptero' }, mamae: { label: 'Mamãe e ovinhos', img: 'mamae' },
+  kespada: { label: 'Emblema espada', img: 'kespada' }, kcoracao: { label: 'Emblema coração', img: 'kcoracao' }, kflecha: { label: 'Emblema flecha', img: 'kflecha' }, kcristal: { label: 'Emblema cristal', img: 'kcristal' } };
 const FRAMES = { '': { label: 'Nenhuma' }, neon: { label: 'Neon' }, rgb: { label: 'RGB gamer' }, arcoiris: { label: 'Arco-íris' }, coracoes: { label: 'Corações' }, flores: { label: 'Florzinhas' },
   estrelas: { label: 'Estrelas' }, bolhas: { label: 'Oceano' }, neve: { label: 'Neve' }, bengala: { label: 'Natal' }, primavera: { label: 'Primavera' }, verao: { label: 'Verão' }, outono: { label: 'Outono' }, inverno: { label: 'Inverno', head: 1 }, gatinho: { label: 'Gatinho', head: 1 }, anjo: { label: 'Anjinho', head: 1 }, diabinho: { label: 'Diabinho', head: 1 }, lavanda: { label: 'Lavanda & Mirtilo' }, dino: { label: 'Dinossaurinhos' } };
 const EFFECTS = { '': { label: 'Nenhum', e: '∅' }, neve: { label: 'Neve', e: '❄️', m: 'fall' }, coracoes: { label: 'Corações', e: '💗', m: 'rise' }, brilhos: { label: 'Brilhos', e: '✨', m: 'twinkle' },
@@ -1402,7 +1403,8 @@ function openSettings(tab = 'perfil') {
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
   { id: 20, date: '07/12/2026', title: 'Tema Idol 💜', items: [
-    ['💜', 'Tema novo "Idol": roxo, magenta e dourado, com brilhos, coraçõezinhos, joias e notinhas musicais (no estilo K/DA)']] },
+    ['💜', 'Tema novo "Idol": roxo, magenta e dourado, no estilo K/DA, com os 4 emblemas delas no fundo'],
+    ['🎀', 'Decoração da foto: os 4 emblemas (espada, coração, flecha e cristal)']] },
   { id: 19, date: '07/12/2026', title: 'Tema salvo na conta 🎨', items: [
     ['🎨', 'O tema escolhido agora fica salvo na sua conta: não volta mais pro padrão quando você fecha o app'],
     ['💻', 'E vale em todo aparelho: escolheu no PC, aparece igual no celular']] },
