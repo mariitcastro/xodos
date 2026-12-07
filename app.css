@@ -1507,3 +1507,63 @@ body.resizing iframe, body.resizing video { pointer-events: none; }
 .pc-fbtn.fr-none, .pc-fbtn.fr-incoming { background: color-mix(in srgb, var(--hot) 14%, var(--raised)); border-color: color-mix(in srgb, var(--hot) 40%, var(--line)); }
 .pc-fbtn.fr-sent { color: var(--muted); }
 @media (max-width: 760px) { .fr-head { border-right: 0; } .fr-head h1 { display: none; } .fr-body { padding: 6px 10px 16px; } }
+/* volume na ligação do privado */
+.dmc-vol { display: flex; align-items: center; gap: 8px; margin-top: 6px; max-width: 280px; }
+.dmc-vol .vrange { flex: 1; min-width: 80px; }
+.dmc-vol .dmv-mute { width: 30px; height: 30px; flex: none; }
+.dmc-vol .dmv-mute.on { color: var(--danger); }
+.dmv-pct { font-size: 12px; font-weight: 700; color: var(--muted); min-width: 38px; text-align: right; }
+/* ligação do privado no estilo do Discord: tudo centralizado */
+.dm-call { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 16px 18px; border-bottom: 1px solid var(--line); max-height: 78vh; overflow-y: auto;
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--hot) 22%, var(--panel)) 0%, color-mix(in srgb, var(--hot) 6%, var(--panel)) 60%, var(--panel) 100%); }
+.dmc-stage { width: 100%; max-width: 1100px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.dmc-people { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 28px; width: 100%; }
+.dmc-p { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 110px; cursor: default; }
+.dmc-p .av { box-shadow: 0 6px 22px rgba(0,0,0,.18); }
+.dmc-p.away .av { opacity: .5; animation: dmc-pulse 1.4s ease-in-out infinite; }
+.dmc-name { font-weight: 700; font-size: 14px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dmc-stage .dmc-v { position: relative; border-radius: 16px; overflow: hidden; background: #000; box-shadow: 0 8px 26px rgba(0,0,0,.22); flex: none; height: auto; }
+.dmc-stage .dmc-v.scr { width: min(100%, 860px); aspect-ratio: 16 / 9; }
+.dmc-stage .dmc-v.cam { width: min(100%, 300px); aspect-ratio: 4 / 3; }
+.dmc-stage .dmc-v video { width: 100%; height: 100%; display: block; object-fit: contain; }
+.dmc-stage .dmc-v.cam video { object-fit: cover; }
+.dmc-stage .dmc-v.speaking, .dmc-p .av.speaking { outline: 3px solid #23a55a; outline-offset: 2px; }
+.dmc-status { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.dmc-status b { font-size: 15px; }
+.dmc-status small { color: var(--muted); font-size: 12px; }
+.dmc-timer { font-variant-numeric: tabular-nums; }
+.dmc-calling { animation: dmc-pulse 1.6s ease-in-out infinite; }
+.dmc-status .dmc-vol { margin-top: 4px; width: 240px; max-width: 80vw; }
+.dmc-ctrls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 999px; background: color-mix(in srgb, var(--panel) 70%, transparent); box-shadow: 0 4px 18px rgba(0,0,0,.12); }
+.dmc-btn { width: 48px; height: 48px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--raised); color: var(--fg); cursor: pointer; transition: background .15s, transform .1s; }
+.dmc-btn svg { width: 22px; height: 22px; }
+.dmc-btn:hover { background: color-mix(in srgb, var(--fg) 12%, var(--raised)); }
+.dmc-btn:active { transform: scale(.94); }
+.dmc-btn.on { background: #fff; color: var(--danger); }
+.dmc-btn.act { background: var(--hot); color: #fff; }
+.dmc-btn.hang { background: var(--danger); color: #fff; width: 60px; border-radius: 24px; }
+.dmc-btn.hang:hover { filter: brightness(1.1); }
+.dmc-btn.hd b { font-size: 12px; font-weight: 900; }
+.dmc-btn.ptt { width: auto; padding: 0 16px; border-radius: 24px; }
+.dmc-btn.ptt.on { background: #23a55a; color: #fff; }
+.dmc-split { display: inline-flex; align-items: center; border-radius: 24px; background: var(--raised); }
+.dmc-split .dmc-btn { background: none; }
+.dmc-split.on { background: #fff; }
+.dmc-split.on .dmc-btn, .dmc-split.on .dmc-caret { color: var(--danger); }
+.dmc-caret { border: 0; background: none; color: var(--fg); width: 22px; height: 48px; margin-left: -8px; padding-right: 6px; cursor: pointer; font-size: 12px; border-radius: 0 24px 24px 0; }
+.dmc-caret:hover { color: var(--hot); }
+.dmc-join { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 12px 22px; background: #23a55a; color: #fff; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; }
+.dmc-join:hover { filter: brightness(1.08); }
+.dmc-join svg { width: 18px; height: 18px; }
+@media (max-width: 760px) {
+  .dm-call { padding: 18px 10px 14px; gap: 10px; }
+  .dmc-people { gap: 16px; }
+  .dmc-btn { width: 44px; height: 44px; }
+  .dmc-ctrls { gap: 6px; padding: 6px 8px; border-radius: 24px; }
+}
+.dmc-stage .dmc-v.scr { width: auto; height: min(36vh, 440px); max-width: 100%; }
+.dmc-stage.has-scr { gap: 10px; }
+.dmc-stage.has-scr .dmc-v.cam { width: 160px; }
+.dmc-stage.has-scr .dmc-p .av { --s: 64px !important; width: 64px; height: 64px; }
+.dmc-stage.has-scr .dmc-people { gap: 14px; }
+@media (max-width: 760px) { .dmc-stage .dmc-v.scr { width: 100%; height: auto; } .dmc-stage.has-scr .dmc-v.cam { width: 140px; } }

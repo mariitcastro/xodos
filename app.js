@@ -1611,6 +1611,9 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 29, date: '07/12/2026', title: 'Ligação no privado de cara nova', items: [
+    ['📞', 'A ligação no privado ficou no estilo do Discord: fotos grandes no meio, tempo de ligação e botões redondos centralizados'],
+    ['🔊', 'Dá pra aumentar ou baixar o volume da outra pessoa direto na ligação (até 200%), ou silenciar só pra você']] },
   { id: 28, date: '07/12/2026', title: 'Amigos 🫂', items: [
     ['🫂', 'Agora tem lista de amigos! Em Mensagens, toque em "Amigos" lá em cima'],
     ['📨', 'Adicione pelo nome de usuário, pela lista de pessoas, pelo perfil ou clicando com o botão direito em alguém'],
@@ -3359,33 +3362,81 @@ function onRing(pl) {
   // para de tocar se a pessoa desistir (saiu da ligação ou parou de chamar)
   const watchT = setInterval(() => { const p = st.presence[pl.from]; if (!(p && p.room === 'dm:' + pl.tid) || Date.now() - ringBox._seen > 9000) stop(); }, 1000);
 }
+// volume de quem está na ligação do privado (só para você), direto na barra
+function dmVolume(uid) {
+  let cur = volOf('user', uid);
+  const pct = el('span', { class: 'dmv-pct' });
+  const range = el('input', { type: 'range', min: '0', max: '200', step: '5', value: String(Math.round(cur.v * 100)), class: 'vrange', 'aria-label': 'Volume de ' + nameOf(uid) });
+  const muteBtn = el('button', { class: 'icon-btn dmv-mute', type: 'button' });
+  const draw = () => { pct.textContent = cur.mute ? 'Mudo' : Math.round(cur.v * 100) + '%'; range.disabled = cur.mute; muteBtn.replaceChildren(icon(cur.mute ? 'i-mute' : 'i-speaker')); muteBtn.title = cur.mute ? 'Voltar a ouvir' : 'Silenciar para mim'; muteBtn.setAttribute('aria-label', muteBtn.title); muteBtn.classList.toggle('on', cur.mute); };
+  range.oninput = () => { const ctx = ac(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); for (const cl of V.calls.values()) if (cl._uid === uid) cl._boostTried = false; cur = { ...cur, v: +range.value / 100 }; setVol('user', uid, cur); draw(); };
+  const start = () => { V.dmVolDrag = true; }, end = () => { if (!V.dmVolDrag) return; V.dmVolDrag = false; if (V.dmVolRedraw) { V.dmVolRedraw = false; setTimeout(drawDmCall, 0); } };
+  range.addEventListener('pointerdown', start); range.addEventListener('pointerup', end); range.addEventListener('pointercancel', end); range.addEventListener('blur', end);
+  range.ondblclick = () => { range.value = '100'; range.oninput(); };
+  muteBtn.onclick = () => { cur = { ...cur, mute: !cur.mute }; setVol('user', uid, cur); draw(); };
+  draw();
+  return el('div', { class: 'dmc-vol', title: 'Volume de ' + nameOf(uid) + ' (só para você). Dois cliques volta para 100%.' }, muteBtn, range, pct);
+}
+function dmControls() {
+  const rb = (cls, title, ic, onclick, extra = {}) => el('button', { class: 'dmc-btn ' + cls, title, 'aria-label': title, onclick, ...extra }, typeof ic === 'string' ? icon(ic) : ic);
+  const cfg = V.cfg || voiceCfg();
+  return el('div', { class: 'dmc-ctrls' },
+    cfg.ptt ? rb('ptt' + (V.pttDown ? ' on' : ''), 'Segure para falar', 'i-mic', null, { onpointerdown: e => { e.preventDefault(); setPtt(true); }, onpointerup: () => setPtt(false), onpointerleave: () => setPtt(false), onpointercancel: () => setPtt(false), oncontextmenu: e => e.preventDefault() }) : null,
+    el('div', { class: 'dmc-split' + (V.muted ? ' on' : '') },
+      rb(V.muted ? 'on' : '', V.muted ? 'Ligar microfone' : 'Desligar microfone', V.muted ? 'i-mic-off' : 'i-mic', toggleMute, { oncontextmenu: e => { e.preventDefault(); micPicker(); } }),
+      el('button', { class: 'dmc-caret', title: 'Escolher microfone', 'aria-label': 'Escolher microfone', onclick: micPicker }, '▾')),
+    rb(V.deaf ? 'on' : '', V.deaf ? 'Ligar som' : 'Desligar som', V.deaf ? 'i-head-off' : 'i-head', toggleDeaf, { oncontextmenu: e => { if (canPickOutput()) { e.preventDefault(); outputPicker(); } } }),
+    rb(V.cam ? 'act' : '', V.cam ? 'Desligar câmera' : 'Ligar câmera', V.cam ? 'i-cam-off' : 'i-cam', toggleCam),
+    V.cam && /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ? rb('', 'Virar câmera', 'i-swap', flipCam) : null,
+    rb(V.screen ? 'act' : '', V.screen ? 'Parar de compartilhar' : 'Compartilhar tela', 'i-screen', toggleScreen),
+    V.screen ? rb('', 'Trocar tela', 'i-swap', switchScreen) : null,
+    V.screen ? rb('hd', 'Qualidade da transmissão', el('b', { text: 'HD' }), openShareQuality) : null,
+    rb('', 'Configurações de voz', 'i-gear', openVoiceSettings),
+    rb('hang', 'Desligar', 'i-hang', () => leaveRoom()));
+}
+const fmtCallTime = ms => { const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sx = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sx).padStart(2, '0'); };
+setInterval(() => { const tEl = document.querySelector('#dmCall .dmc-timer'); if (tEl && V.dmSince) tEl.textContent = fmtCallTime(Date.now() - V.dmSince); }, 1000);
 function drawDmCall() {
   const box = $('#dmCall'); if (!box) return;
+  if (V.dmVolDrag) { V.dmVolRedraw = true; return; } // não redesenha enquanto arrasta o volume
   const t = st.threads.find(x => x.id === box.dataset.tid); if (!t) return box.replaceChildren();
   const r = 'dm:' + t.id, other = otherOf(t), op = st.profiles.get(other), pp = st.presence[other];
   const mine = V.room === r, theirs = !!(pp && pp.room === r);
-  if (!mine && !theirs) { box.hidden = true; return box.replaceChildren(); }
+  if (!mine && !theirs) { box.hidden = true; V.dmSince = 0; return box.replaceChildren(); }
   box.hidden = false;
-  const person = (p, uid, here) => el('div', { class: 'dmc-p' + (here ? '' : ' away'), 'data-cu': uid }, avatarEl(p, 56, { speak: true }), el('small', { text: here ? (p ? p.display_name : '') : 'chamando…' }));
-  if (!mine) return box.replaceChildren(el('div', { class: 'dmc-row' }, person(op, other, true), el('div', { class: 'dmc-t' }, el('b', { text: (op ? op.display_name : 'Alguém') + ' está na ligação' }), el('small', { text: 'Entre pra conversar' })),
-    el('button', { class: 'btn primary', onclick: () => callDm(t.id) }, icon('i-mic'), 'Entrar')));
-  // vídeos: câmeras e telas dos dois
-  const media = el('div', { class: 'dmc-media' });
+  const me = st.profiles.get(st.uid) || st.me;
+  const person = (p, uid, here) => el('div', { class: 'dmc-p' + (here ? '' : ' away'), 'data-cu': uid }, avatarEl(p, 96, { speak: true }), el('span', { class: 'dmc-name', text: p ? p.display_name : '' }));
+  if (!mine) {
+    return box.replaceChildren(el('div', { class: 'dmc-stage' }, person(op, other, true)),
+      el('div', { class: 'dmc-status' }, el('b', { text: (op ? op.display_name : 'Alguém') + ' está na ligação' }), el('small', { text: 'Entre pra conversar' })),
+      el('div', { class: 'dmc-ctrls' }, el('button', { class: 'dmc-join', onclick: () => callDm(t.id) }, icon('i-phone'), 'Entrar na ligação')));
+  }
+  if (theirs && !V.dmSince) V.dmSince = Date.now();
+  if (!theirs) V.dmSince = 0;
   const full = (box2, v) => el('button', { class: 'icon-btn full', 'aria-label': 'Tela cheia', title: 'Tela cheia', onclick: () => { if (box2.requestFullscreen && document.fullscreenEnabled) box2.requestFullscreen().catch(() => v.webkitEnterFullscreen && v.webkitEnterFullscreen()); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); } }, icon('i-full'));
-  const tile = (v, label, cls, extra = []) => { const b = el('div', { class: 'dmc-v ' + cls }, v, el('span', { class: 'tag', text: label }), ...extra); b.append(full(b, v)); return b; };
-  if (V.screen) media.append(tile(selfPreview(), 'Sua tela', 'scr'));
+  const tile = (v, label, cls, extra = [], uid) => { const b = el('div', { class: 'dmc-v ' + cls, 'data-cu': uid || null }, v, el('span', { class: 'tag', text: label }), ...extra); b.append(full(b, v)); return b; };
+  const stage = el('div', { class: 'dmc-stage' });
+  // telas compartilhadas primeiro (grandes), depois as pessoas: câmera ou foto
+  if (V.screen) stage.append(tile(selfPreview(), 'Sua tela', 'scr'));
   const os = V.screens.get(other);
-  if (os && !hiddenScreens.has(other)) { const u = volOf('stream', other); media.append(tile(screenVideo(other, os), 'Tela de ' + nameOf(other), 'scr', [
+  if (os && !hiddenScreens.has(other)) { const u = volOf('stream', other); stage.append(tile(screenVideo(other, os), 'Tela de ' + nameOf(other), 'scr', [
     el('button', { class: 'screen-vol', 'aria-label': 'Volume da transmissão', title: 'Volume da transmissão', onclick: () => volumeSheet(other, 'stream') }, icon(u.mute ? 'i-mute' : 'i-speaker'), el('span', { text: u.mute ? 'Silenciado' : Math.round(u.v * 100) + '%' })),
     el('button', { class: 'icon-btn screen-close', 'aria-label': 'Fechar esta transmissão', title: 'Fechar esta transmissão (dá para abrir de novo)', onclick: () => closeScreenView(other) }, icon('i-x'))])); }
-  else if (pp && pp.room === r && pp.sharing && hiddenScreens.has(other)) media.append(el('button', { class: 'closed-pill', onclick: () => openScreenView(other) }, avatarEl(op, 26), el('span', { class: 'cp-name', text: nameOf(other) }), el('span', { class: 'live', text: 'AO VIVO' }), el('span', { class: 'cp-go' }, icon('i-screen'), 'Assistir')));
-  const oc = V.cams.get(other); if (oc) media.append(tile(camVideo(other, oc), nameOf(other), 'cam'));
-  if (V.cam) { const mv = camVideo(st.uid, V.cam); mv.classList.toggle('mirror', V.camFacing === 'user'); media.append(tile(mv, 'Você', 'cam')); }
-  box.replaceChildren(el('div', { class: 'dmc-row' }, person(st.profiles.get(st.uid) || st.me, st.uid, true), person(op, other, theirs),
-    el('div', { class: 'dmc-t' }, el('b', { text: theirs ? 'Em ligação' : 'Chamando ' + (op ? op.display_name : '') + '…' }), el('small', { text: theirs ? 'Só vocês dois escutam' : 'Esperando atender' })),
-    ),
-    media.childElementCount ? media : null,
-    el('div', { class: 'room-bar dmc-bar' }, ...callControls({ dm: true })));
+  const people = el('div', { class: 'dmc-people' });
+  if (V.cam) { const mv = camVideo(st.uid, V.cam); mv.classList.toggle('mirror', V.camFacing === 'user'); people.append(tile(mv, 'Você', 'cam', [], st.uid)); }
+  else people.append(person(me, st.uid, true));
+  const oc = V.cams.get(other);
+  if (oc && theirs) people.append(tile(camVideo(other, oc), nameOf(other), 'cam', [], other));
+  else people.append(person(op, other, theirs));
+  stage.append(people);
+  stage.classList.toggle('has-scr', !!stage.querySelector('.dmc-v.scr'));
+  const reopen = pp && pp.room === r && pp.sharing && hiddenScreens.has(other)
+    ? el('button', { class: 'closed-pill', onclick: () => openScreenView(other) }, avatarEl(op, 26), el('span', { class: 'cp-name', text: nameOf(other) }), el('span', { class: 'live', text: 'AO VIVO' }), el('span', { class: 'cp-go' }, icon('i-screen'), 'Assistir')) : null;
+  box.replaceChildren(stage, reopen,
+    el('div', { class: 'dmc-status' },
+      theirs ? el('b', {}, 'Em ligação · ', el('span', { class: 'dmc-timer', text: fmtCallTime(Date.now() - V.dmSince) })) : el('b', { class: 'dmc-calling', text: 'Chamando ' + (op ? op.display_name : '') + '…' }),
+      theirs ? dmVolume(other) : el('small', { text: 'Esperando atender' })),
+    dmControls());
 }
 function syncCalls() {
   if (!V.room || !V.peer || !V.peer.open) return;
