@@ -397,7 +397,7 @@ function showRecovery(code, next) {
     el('label', { class: 'check' }, ok, 'Guardei meu código num lugar seguro'), btn);
 }
 function showPending() {
-  authScreen(el('h2', { text: 'Pedido enviado ♥' }),
+  authScreen(el('h2', { text: 'Pedido enviado' }),
     el('p', { text: 'Sua conta foi criada. Agora é só esperar a administração aprovar a sua entrada. Esta tela abre sozinha quando isso acontecer.' }),
     el('button', { class: 'btn ghost', text: 'Verificar agora', onclick: () => location.reload() }),
     el('button', { class: 'btn ghost', text: 'Sair', onclick: logout }));
@@ -495,7 +495,7 @@ async function showUnlockGrant() {
     const { error: e1 } = await tmp.auth.setSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token') || '' });
     const { error: e2 } = e1 ? { error: e1 } : await tmp.rpc('admin_grant_unlock', { nonce });
     if (e2) { busy(btn, false, 'Sim, fui eu. Liberar o painel'); return toast(/ADMIN/.test(e2.message || '') ? 'Esse link não é de uma conta de administração.' : 'Não deu para liberar. Peça outro link.'); }
-    authScreen(el('h2', { text: 'Painel liberado ✅' }),
+    authScreen(el('h2', { text: 'Painel liberado' }),
       el('p', { text: 'Pronto! Pode voltar para o Xodó\'S no aparelho onde você pediu. O painel abre lá sozinho e fica liberado por 30 dias naquele aparelho.' }), home);
   };
   authScreen(el('h2', { text: 'Liberar o painel da administração?' }),
@@ -711,7 +711,7 @@ function renderSide() {
     return b;
   };
   const kids = [el('div', { class: 'cat' }, el('span', { text: 'Canais de texto' }), el('span', { class: 'cat-btns' }, orderBtn, addBtn('text')))];
-  if (ordering) kids.push(el('p', { class: 'order-hint', text: 'Use as setinhas para trocar de lugar. No computador dá para arrastar também 😉' }));
+  if (ordering) kids.push(el('p', { class: 'order-hint', text: 'Use as setinhas para trocar de lugar. No computador dá para arrastar também.' }));
   for (const c of text) { const k = 'c:' + c.id;
     const mc = st.mentions.get(k) || 0;
     kids.push(chanEl(c, text, 'i-hash', { class: 'chan' + (vkey(st.view) === k ? ' active' : '') + (st.unread.has(k) && !mc ? ' unread' : ''), onclick: () => setView({ kind: 'channel', id: c.id }) }, mc ? el('span', { class: 'mention-count', text: mc }) : null)); }
@@ -745,7 +745,7 @@ function renderVoicePanel() {
   if (!V.room) return box.replaceChildren();
   const c = st.channels.find(x => x.id === V.room), dmTo = isDmRoom(V.room) ? dmPartner(V.room) : null;
   box.replaceChildren(el('div', { class: 'voice-panel' },
-    el('div', { class: 'row' }, el('div', { class: 't', onclick: () => isDmRoom(V.room) ? setView({ kind: 'dm', id: V.room.slice(3) }) : openRoom(V.room) }, el('b', { text: 'Voz conectada' }), el('small', { text: dmTo ? '📞 Ligação com ' + nameOf(dmTo) : c ? ((st.servers.find(x => x.id === c.server_id) || {}).name || '') + ' / ' + c.name : '' }), V.screen ? el('small', { class: 'watch-mini', text: '👀 ' + viewersOf(st.uid).length + ' assistindo sua tela' }) : null),
+    el('div', { class: 'row' }, el('div', { class: 't', onclick: () => isDmRoom(V.room) ? setView({ kind: 'dm', id: V.room.slice(3) }) : openRoom(V.room) }, el('b', { text: 'Voz conectada' }), el('small', { text: dmTo ? 'Ligação com ' + nameOf(dmTo) : c ? ((st.servers.find(x => x.id === c.server_id) || {}).name || '') + ' / ' + c.name : '' }), V.screen ? el('small', { class: 'watch-mini', text: '👀 ' + viewersOf(st.uid).length + ' assistindo sua tela' }) : null),
       el('button', { class: 'icon-btn on', title: 'Sair da sala', 'aria-label': 'Sair da sala', onclick: () => leaveRoom() }, icon('i-hang'))),
     el('div', { class: 'row' },
       el('div', { class: 'vp-split' }, el('button', { class: 'icon-btn' + (V.muted ? ' on' : ''), title: 'Microfone (botão direito escolhe qual)', 'aria-label': 'Microfone', onclick: toggleMute, oncontextmenu: e => { e.preventDefault(); micPicker(); } }, icon(V.muted ? 'i-mic-off' : 'i-mic')),
@@ -791,7 +791,7 @@ function renderMembers() {
 function setView(v) {
   if (!v || (v.kind !== 'dm' && v.kind !== 'kaka' && v.kind !== 'friends' && !st.channels.some(c => c.id === v.id))) { v = firstChannel(); }
   if (!v) { st.view = null; renderAll(); return renderMain(); }
-  if (st.me && st.me.welcomed === false && v.kind !== 'kaka') { toast('Leia e aceite as regrinhas da Kaká primeiro 💕'); v = { kind: 'kaka', id: 'kaka' }; }
+  if (st.me && st.me.welcomed === false && v.kind !== 'kaka') { toast('Leia e aceite as regrinhas da Kaká primeiro.'); v = { kind: 'kaka', id: 'kaka' }; }
   st.view = v; st.unread.delete(vkey(v)); st.mentions.delete(vkey(v)); st.dmCount.delete(vkey(v));
   $('#app').classList.remove('show-nav');
   st.mode = (v.kind === 'dm' || v.kind === 'kaka' || v.kind === 'friends') ? 'dms' : 'server';
@@ -857,7 +857,7 @@ function renderFeed(toBottom) {
   const nearBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 120;
   const kids = [];
   if (box.hasMore) kids.push(el('button', { class: 'btn small ghost older', text: 'Carregar mensagens antigas', onclick: loadOlder }));
-  if (!box.list.length) kids.push(el('div', { class: 'empty' }, el('b', { text: st.view.kind === 'dm' ? 'Comecem a conversa ♥' : 'Nada por aqui ainda' }),
+  if (!box.list.length) kids.push(el('div', { class: 'empty' }, el('b', { text: st.view.kind === 'dm' ? 'Comecem a conversa' : 'Nada por aqui ainda' }),
     st.view.kind === 'dm' ? 'O que vocês escreverem aqui fica embaralhado no servidor. Só vocês dois conseguem ler.' : 'Mande a primeira mensagem.'));
   box.list.forEach((m, i) => kids.push(msgEl(m, box.list[i - 1])));
   feed.replaceChildren(...kids);
@@ -927,11 +927,11 @@ function joinEl(m) {
   const row = el('div', { class: 'msg first join', 'data-id': m.id },
     el('div', { onclick: () => openProfile('kaka') }, avatarEl(KAKA, 42)),
     el('div', { class: 'meta' }, el('b', { text: 'Kaká', style: 'color:var(--lilac)', onclick: () => openProfile('kaka') }), el('span', { class: 'bot-tag', text: 'BOT' }), el('time', { text: fmtTime(m.created_at) })),
-    el('div', { class: 'body' }, '🌸 ', el('b', { class: 'join-name', 'data-cu': m.author_id, text: name, onclick: () => openProfile(m.author_id) }), ' acabou de chegar no Xodó\'S! Deem oi! 👋'));
+    el('div', { class: 'body' }, '🌸 ', el('b', { class: 'join-name', 'data-cu': m.author_id, text: name, onclick: () => openProfile(m.author_id) }), ' acabou de chegar no Xodó\'S! Deem oi!'));
   if (m.author_id !== st.uid && p) row.append(el('div', { class: 'media' }, el('button', { class: 'btn small', onclick: async e => {
     const b = e.currentTarget; b.disabled = true;
     try { await sendMessage({ kind: 'channel', id: m.channel_id }, `Oi, ${name}! Seja bem-vinde 💖`, null, null); } catch { b.disabled = false; toast('Não deu para mandar.'); }
-  } }, '👋 Dar oi')));
+  } }, 'Dar oi 👋')));
   if (m.author_id === st.uid || st.adminUnlocked) {
     const del = el('button', { title: 'Apagar aviso', 'aria-label': 'Apagar aviso' }, icon('i-trash'), el('span', { text: 'Apagar' }));
     del.onclick = () => deleteMessage(m);
@@ -1145,7 +1145,7 @@ function openGame() {
   const md = medalOf(st.me);
   const ov = el('div', { class: 'game-ov', role: 'dialog', 'aria-label': "I'm Not Extinct" },
     el('div', { class: 'game-head' }, el('b', { text: "🦖 I'm Not Extinct" }),
-      el('span', { class: 'game-hint', text: md ? 'Sua medalha: ' + md.label : 'Termine uma partida e ganhe uma medalha no perfil 🏅' }),
+      el('span', { class: 'game-hint', text: md ? 'Sua medalha: ' + md.label : 'Termine uma partida e ganhe uma medalha no perfil' }),
       el('button', { class: 'icon-btn', 'aria-label': 'Fechar o jogo', title: 'Fechar', onclick: close }, icon('i-x'))), fr);
   const onMsg = e => { if (e.source === fr.contentWindow && e.origin === location.origin && e.data && e.data.xodos === 'jogo' && e.data.ev === 'end') gameReward(e.data).then(() => { const m = medalOf(st.me); if (m) ov.querySelector('.game-hint').textContent = 'Sua medalha: ' + m.label; }); };
   addEventListener('message', onMsg);
@@ -1156,9 +1156,9 @@ async function gameReward(r) {
   const d = { lv: Math.max(old.lv || 0, win ? 2 : 1), n: Math.min((old.n || 0) + 1, 1e6), w: Math.min((old.w || 0) + (win ? 1 : 0), 1e6), best: Math.max(old.best || 0, Math.min(Math.floor(+r.t) || 0, 86400)) };
   const medals = { ...(st.me.medals || {}), dino: d };
   try { await updateMe({ medals }); st.profiles.set(st.uid, Object.assign(st.profiles.get(st.uid) || {}, { medals })); }
-  catch (e) { console.warn('medalha', e); return toast('Não consegui salvar sua medalha agora 😢'); }
-  if (!old.lv) { toast("🏅 Você ganhou a medalha 🦕 Sobrevivente! Ela já aparece no seu perfil."); chime([523, 659, 784]); }
-  else if (old.lv < 2 && d.lv === 2) { toast('🏆 Medalha nova: 🦖 Não Extinto! Você venceu uma partida!'); chime([523, 659, 784, 1046]); }
+  catch (e) { console.warn('medalha', e); return toast('Não consegui salvar sua medalha agora.'); }
+  if (!old.lv) { toast("Você ganhou a medalha 🦕 Sobrevivente! Ela já aparece no seu perfil."); chime([523, 659, 784]); }
+  else if (old.lv < 2 && d.lv === 2) { toast('Medalha nova: 🦖 Não Extinto! Você venceu uma partida!'); chime([523, 659, 784, 1046]); }
 }
 
 /* GIFs (GIPHY) */
@@ -1302,17 +1302,17 @@ function renderKaka() {
   ];
   if (accepted) {
     const main = mainServer();
-    kids.push(el('div', { class: 'msg' }, el('div', { class: 'body', text: 'Agora fica à vontade, a casa é sua ✨ Quer começar por onde?' }),
+    kids.push(el('div', { class: 'msg' }, el('div', { class: 'body', text: 'Agora fica à vontade, a casa é sua. Quer começar por onde?' }),
       el('div', { class: 'media kaka-actions' },
-        el('button', { class: 'btn', onclick: () => openSettings('perfil') }, '🎨 Montar meu perfil'),
-        el('button', { class: 'btn', onclick: () => setView(firstChannel(main && main.id)) }, '💬 Ir para o #geral'),
-        el('button', { class: 'btn', onclick: installApp }, '📲 Instalar o app'))));
+        el('button', { class: 'btn', onclick: () => openSettings('perfil') }, 'Montar meu perfil'),
+        el('button', { class: 'btn', onclick: () => setView(firstChannel(main && main.id)) }, 'Ir para o #geral'),
+        el('button', { class: 'btn', onclick: installApp }, 'Instalar o app'))));
   }
   const bottom = accepted
-    ? el('div', { class: 'composer' }, el('div', { class: 'cbox kaka-note', text: 'A Kaká só entrega recados, não dá para responder aqui 💕' }))
+    ? el('div', { class: 'composer' }, el('div', { class: 'cbox kaka-note', text: 'A Kaká só entrega recados, não dá para responder aqui.' }))
     : el('div', { class: 'composer' }, el('div', { class: 'accept-box' },
         el('p', { text: 'Para entrar na casa, confirme que leu as regrinhas:' }),
-        el('button', { class: 'btn primary accept-btn', onclick: acceptRules }, 'Li e concordo com as regras ✅')));
+        el('button', { class: 'btn primary accept-btn', onclick: acceptRules }, 'Li e concordo com as regras')));
   $('#main').replaceChildren(
     topBar(el('h1', {}, avatarEl(KAKA, 24), 'Kaká', el('span', { class: 'bot-tag', text: 'BOT' })), el('div', { class: 'topic', text: 'Recadinhos com carinho 🌸' })),
     el('div', { class: 'feed', id: 'kakaFeed' }, ...kids), bottom);
@@ -1321,7 +1321,7 @@ function renderKaka() {
 async function acceptRules(e) {
   const b = e.currentTarget; busy(b, true, 'Entrando…');
   const { error } = await sb.rpc('mark_welcomed');
-  if (error) { busy(b, false, 'Li e concordo com as regras ✅'); return toast('Não deu para confirmar. Tente de novo.'); }
+  if (error) { busy(b, false, 'Li e concordo com as regras'); return toast('Não deu para confirmar. Tente de novo.'); }
   st.me.welcomed = true;
   heartBurst(); chime([784, 988, 1319]);
   renderKaka();
@@ -1410,7 +1410,7 @@ function openProfile(uid) {
         el('div', { class: 'role-chips' }, list.length ? list.map(r => {
           const has = rolesOf(uid, sv.id).some(x => x.id === r.id);
           return el(editable ? 'button' : 'span', { class: 'role-chip' + (has ? ' on' : ''), style: `--rc:${r.color}`, title: editable ? (has ? 'Tirar cargo' : 'Dar cargo') : null,
-            onclick: editable ? async () => { const { error } = await sb.rpc('set_member_role', { role: r.id, uid, give: !has }); if (error) return toast(sv.is_main ? 'Destrave o painel da administração pelo email antes (escudo 🛡️).' : 'Não deu para mudar o cargo.'); await loadRoles(); draw(); renderMembers(); } : null },
+            onclick: editable ? async () => { const { error } = await sb.rpc('set_member_role', { role: r.id, uid, give: !has }); if (error) return toast(sv.is_main ? 'Destrave o painel da administração pelo email antes (no escudo).' : 'Não deu para mudar o cargo.'); await loadRoles(); draw(); renderMembers(); } : null },
             el('span', { class: 'role-dot' }), r.name, r.can_manage ? ' 🛡️' : '');
         }) : el('span', { class: 'muted', style: 'font-size:13px', text: editable ? 'Nenhum cargo criado ainda. Crie em Configurações do servidor → Cargos.' : 'Sem cargos.' })),
         editable && list.length ? el('small', { class: 'muted', text: 'Toque num cargo para dar ou tirar.' }) : null);
@@ -1490,7 +1490,7 @@ function profileYt(p) {
     btn,
     attach(el_) {
       box = el_; if (!box) return;
-      yt = ytPlayer(id, +p.song_start || 0, { auto: songAuto(), vol: V.room ? 12 : 35, onState: mark, onError: () => { mark(false); box.classList.add('yt-err'); box.querySelector('.pc-song-t').textContent = 'Esse vídeo não deixa tocar fora do YouTube 😢'; } });
+      yt = ytPlayer(id, +p.song_start || 0, { auto: songAuto(), vol: V.room ? 12 : 35, onState: mark, onError: () => { mark(false); box.classList.add('yt-err'); box.querySelector('.pc-song-t').textContent = 'Esse vídeo não deixa tocar fora do YouTube.'; } });
       box.classList.add('yt'); box.prepend(el('div', { class: 'yt-mini' }, yt.el));
     },
     stop() { yt && yt.destroy(); }
@@ -1510,7 +1510,7 @@ async function friendRequest(uid) {
   const { data, error } = await sb.rpc('friend_request', { other: uid });
   if (error) return toast('Não deu para mandar o pedido.');
   await loadFriends(); renderFriendsAll();
-  toast(data === 'accepted' ? '💖 Agora vocês são amigos!' : '📨 Pedido de amizade enviado para ' + nameOf(uid));
+  toast(data === 'accepted' ? 'Agora vocês são amigos 💖' : 'Pedido de amizade enviado para ' + nameOf(uid));
 }
 async function friendRemove(uid, msg) {
   const { error } = await sb.rpc('friend_remove', { other: uid });
@@ -1537,9 +1537,9 @@ async function onFriendChange(p) {
   await loadFriends();
   if (row && row.requester !== st.uid) {
     const other = friendOther(row), now = friendState(other);
-    if (now === 'incoming' && before !== 'incoming' && Date.now() - frLastToast > 1500) { frLastToast = Date.now(); toast('📨 ' + nameOf(other) + ' quer ser sua amiga(o)! Veja em Amigos'); msgPing('dm'); }
+    if (now === 'incoming' && before !== 'incoming' && Date.now() - frLastToast > 1500) { frLastToast = Date.now(); toast(nameOf(other) + ' quer ser sua amiga(o)! Veja em Amigos'); msgPing('dm'); }
   }
-  if (row && row.requester === st.uid && row.status === 'accepted' && before === 'sent') toast('💖 ' + nameOf(friendOther(row)) + ' aceitou seu pedido de amizade!');
+  if (row && row.requester === st.uid && row.status === 'accepted' && before === 'sent') toast(nameOf(friendOther(row)) + ' aceitou seu pedido de amizade!');
   renderFriendsAll();
 }
 function renderFriends() {
@@ -1560,7 +1560,7 @@ function renderFriends() {
     const list = tab === 'online' ? accepted.filter(p => st.online.has(p.id)) : accepted;
     body.append(el('div', { class: 'cat' }, (tab === 'online' ? 'Online — ' : 'Todos os amigos — ') + list.length));
     if (list.length) list.forEach(p => body.append(row(p, status(p), friendActsRow(p))));
-    else body.append(empty(tab === 'online' ? '🌙' : '🫂', tab === 'online' ? 'Nenhum amigo online agora.' : 'Você ainda não adicionou ninguém. Vá em "Adicionar amigo" 💖'));
+    else body.append(empty(tab === 'online' ? '🌙' : '🫂', tab === 'online' ? 'Nenhum amigo online agora.' : 'Você ainda não adicionou ninguém. Vá em "Adicionar amigo".'));
   } else if (tab === 'pending') {
     body.append(el('div', { class: 'cat' }, 'Pedidos recebidos — ' + incoming.length));
     incoming.forEach(p => body.append(row(p, 'Quer ser sua amiga(o)', [ib('✓', 'Aceitar', () => friendRequest(p.id), 'ok'), ib('i-x', 'Recusar', () => friendRemove(p.id, 'Pedido recusado'), 'no')])));
@@ -1572,10 +1572,10 @@ function renderFriends() {
     const go = () => {
       const q = inp.value.trim().replace(/^@/, '').toLowerCase(); if (!q) return;
       const p = members().find(x => x.username.toLowerCase() === q);
-      if (!p) return toast('Não achei ninguém com esse nome de usuário 🤔');
-      if (p.id === st.uid) return toast('Essa é você 😄');
+      if (!p) return toast('Não achei ninguém com esse nome de usuário.');
+      if (p.id === st.uid) return toast('Essa é você!');
       const s = friendState(p.id);
-      if (s === 'friend') return toast('Vocês já são amigos 💖');
+      if (s === 'friend') return toast('Vocês já são amigos.');
       if (s === 'sent') return toast('Você já mandou pedido para ' + p.display_name);
       inp.value = ''; friendRequest(p.id);
     };
@@ -1604,7 +1604,7 @@ function openSettings(tab = 'perfil') {
   const body = el('div', { class: 'field', style: 'gap:16px' });
   const tabs = el('div', { class: 'tabs' });
   const show = t => { tabs.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.t === t)); if (body.firstChild && body.firstChild._cleanup) body.firstChild._cleanup(); body.replaceChildren(t === 'perfil' ? profileEditor() : t === 'aparencia' ? themePanel() : t === 'voz' ? voicePanel() : t === 'novidades' ? newsPanel() : accountPanel()); };
-  tabs.append(el('button', { 'data-t': 'perfil', text: 'Meu perfil', onclick: () => show('perfil') }), el('button', { 'data-t': 'aparencia', text: 'Aparência', onclick: () => show('aparencia') }), el('button', { 'data-t': 'voz', text: 'Voz e áudio', onclick: () => show('voz') }), el('button', { 'data-t': 'conta', text: 'Conta e segurança', onclick: () => show('conta') }), el('button', { 'data-t': 'novidades', class: newsUnseen() ? 'has-news' : '', text: 'Novidades ✨', onclick: () => show('novidades') }));
+  tabs.append(el('button', { 'data-t': 'perfil', text: 'Meu perfil', onclick: () => show('perfil') }), el('button', { 'data-t': 'aparencia', text: 'Aparência', onclick: () => show('aparencia') }), el('button', { 'data-t': 'voz', text: 'Voz e áudio', onclick: () => show('voz') }), el('button', { 'data-t': 'conta', text: 'Conta e segurança', onclick: () => show('conta') }), el('button', { 'data-t': 'novidades', class: newsUnseen() ? 'has-news' : '', text: 'Novidades', onclick: () => show('novidades') }));
   modal('Configurações', el('div', { class: 'field', style: 'gap:16px' }, tabs, body), { wide: true, onClose: () => { if (body.firstChild && body.firstChild._cleanup) body.firstChild._cleanup(); } });
   show(tab);
 }
@@ -1734,7 +1734,7 @@ function newsPanel() {
 }
 function newsNudge() {
   if (!newsUnseen() || (typeof kakaOpen !== 'undefined' && kakaOpen) || document.querySelector('.news-bar, .update-bar')) { if (newsUnseen()) setTimeout(newsNudge, 20000); return; }
-  const bar = el('div', { class: 'update-bar news-bar', role: 'status' }, el('span', { text: '✨ Tem novidades no Xodó\'S!' }),
+  const bar = el('div', { class: 'update-bar news-bar', role: 'status' }, el('span', { text: 'Tem novidades no Xodó\'S!' }),
     el('button', { class: 'btn primary', text: 'Ver', onclick: () => { bar.remove(); openSettings('novidades'); } }),
     el('button', { class: 'icon-btn', 'aria-label': 'Depois', onclick: () => { bar.remove(); markNewsSeen(); } }, icon('i-x')));
   document.body.append(bar);
@@ -1769,7 +1769,7 @@ function profileEditor() {
   const mkMini = () => {
     const nm = draft.display_name || 'Seu nome';
     const fake = { ...me, ...draft, avatar_path: files.avatar ? null : draft.avatar_path, style: { ...draft.style } };
-    return el('div', { class: 'mini-prev' }, avatarEl(fake, 38), el('div', { class: 't' }, el('div', {}, el('b', { text: nm, style: nameStyle(fake, colorFor(st.uid)) }), el('time', { text: ' Hoje' })), el('span', { text: 'É assim que eu apareço no chat 💖' })));
+    return el('div', { class: 'mini-prev' }, avatarEl(fake, 38), el('div', { class: 't' }, el('div', {}, el('b', { text: nm, style: nameStyle(fake, colorFor(st.uid)) }), el('time', { text: ' Hoje' })), el('span', { text: 'É assim que eu apareço no chat' })));
   };
   const setS = (k, v) => { draft.style[k] = v; refresh(); };
   const colorIn = (k, label) => {
@@ -1784,25 +1784,25 @@ function profileEditor() {
     const fake = { ...me, ...draft, avatar_path: files.avatar ? null : draft.avatar_path, style: { ...draft.style } };
     custom.replaceChildren(
       mkMini(),
-      el('h3', { class: 'section-title', text: '🎨 Cores do perfil' }),
+      el('h3', { class: 'section-title', text: 'Cores do perfil' }),
       el('div', { class: 'swatches' }, ...PALETTES.map(([a, b]) => el('button', { type: 'button', class: 'pal' + (st_.p === a && st_.a === b ? ' on' : ''), style: `background:linear-gradient(135deg,${a},${b})`, 'aria-label': 'Paleta', onclick: () => { draft.style.p = a; draft.style.a = b; refresh(); } })),
         el('label', { class: 'pal-custom' }, 'Livre:', colorIn('p', 'Cor principal'), colorIn('a', 'Cor de destaque')),
         el('button', { type: 'button', class: 'btn small ghost', text: 'Sem cores', onclick: () => { draft.style.p = null; draft.style.a = null; refresh(); } })),
-      el('h3', { class: 'section-title', text: '✍️ Fonte do nome' }),
+      el('h3', { class: 'section-title', text: 'Fonte do nome' }),
       el('div', { class: 'font-grid' }, ...Object.entries(FONTS).map(([k, f]) => { if (f.g) loadFont(k);
         return el('button', { type: 'button', class: 'font-opt' + (st_.font === k ? ' on' : ''), onclick: () => setS('font', k) },
           el('span', { class: 'fo-name', text: nm, style: f.fam ? `font-family:${f.fam};${f.size ? 'font-size:' + f.size + 'em;' : ''}${f.italic ? 'font-style:italic' : ''}` : '' }), el('small', { text: f.label })); })),
-      el('h3', { class: 'section-title', text: '🌈 Efeito do nome' }),
+      el('h3', { class: 'section-title', text: 'Efeito do nome' }),
       el('div', { class: 'tabs' }, ...[['', 'Normal'], ['solid', 'Cor'], ['gradient', 'Degradê'], ['glow', 'Brilho neon']].map(([k, l]) => el('button', { type: 'button', class: st_.eff === k ? 'active' : '', text: l, onclick: () => setS('eff', k) }))),
       st_.eff ? el('div', { class: 'swatches' }, el('label', { class: 'pal-custom' }, st_.eff === 'gradient' ? 'Cores:' : 'Cor:', colorIn('c1', 'Cor 1'), st_.eff === 'gradient' ? colorIn('c2', 'Cor 2') : null),
         ...PALETTES.slice(0, 6).map(([a, b]) => el('button', { type: 'button', class: 'pal small', style: `background:${st_.eff === 'gradient' ? `linear-gradient(90deg,${a},${b})` : a}`, 'aria-label': 'Cores do nome', onclick: () => { draft.style.c1 = a; draft.style.c2 = b; refresh(); } }))) : null,
-      el('h3', { class: 'section-title', text: '🎀 Decoração da foto' }),
+      el('h3', { class: 'section-title', text: 'Decoração da foto' }),
       el('div', { class: 'deco-grid' }, ...Object.entries(DECOS).map(([k, d]) => el('button', { type: 'button', class: 'deco-opt' + (st_.deco === k ? ' on' : ''), title: DECO_SEASON[k] || null, onclick: () => setS('deco', k) }, el('span', { class: 'deco-e' + (d.img ? ' deco-img dimg-' + d.img : ''), text: d.img ? '' : (d.e || '∅') }), el('small', { text: d.label }), DECO_SEASON[k] ? el('i', { class: 'deco-season', text: DECO_SEASON[k] }) : null))),
-      el('h3', { class: 'section-title', text: '🖼️ Moldura da foto' }),
+      el('h3', { class: 'section-title', text: 'Moldura da foto' }),
       el('p', { class: 'muted', style: 'margin:-4px 0 0;font-size:12px', text: 'Aparece em volta da sua foto em todo lugar: chat, salas, lista de membros.' }),
       el('div', { class: 'frame-grid' }, ...Object.entries(FRAMES).map(([k, f]) => el('button', { type: 'button', class: 'frame-opt' + (st_.frame === k ? ' on' : ''), onclick: () => setS('frame', k) },
         avatarEl({ ...fake, style: { ...fake.style, frame: k, deco: '' } }, 46), el('small', { text: f.label })))),
-      el('h3', { class: 'section-title', text: '✨ Efeito do perfil' }),
+      el('h3', { class: 'section-title', text: 'Efeito do perfil' }),
       el('p', { class: 'muted', style: 'margin:-4px 0 0;font-size:12px', text: 'Uma animação no seu cartão, quando alguém abre o seu perfil.' }),
       el('div', { class: 'frame-grid' }, ...Object.entries(EFFECTS).map(([k, f]) => el('button', { type: 'button', class: 'frame-opt' + (st_.fx === k ? ' on' : ''), onclick: () => setS('fx', k) },
         el('div', { class: 'fx-box', style: st_.p && st_.a ? `background:linear-gradient(135deg,${st_.p},${st_.a})` : null }, k ? fxLayer(k) : el('span', { text: '∅' })), el('small', { text: f.e + ' ' + f.label })))));
@@ -1830,12 +1830,12 @@ function profileEditor() {
     const pickSong = () => { const f = el('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.ogg,.wav,.aac,.flac,.webm' }); f.onchange = () => { const x = f.files[0]; if (!x) return; if (!audioType(x)) return toast('Esse arquivo não parece uma música (use mp3, m4a, ogg ou wav).'); if (x.size > 8 * 1024 * 1024) return toast('A música pode ter até 8 MB. Tente um trecho menor ou um mp3.'); stopTest(); files.song = x; if (!draft.song_title) draft.song_title = x.name.replace(/\.[^.]+$/, '').slice(0, 80); draft.song_start = 0; drawSong(); drawCard(); }; f.click(); };
     const test = async () => { if (testA) return stopTest(), drawSong(); if (isYt) return; const u = files.song ? URL.createObjectURL(files.song) : await signedUrl('profiles', draft.song_path); if (!u) return; testA = new Audio(u); testA.volume = .35; testA.addEventListener('loadedmetadata', () => { testA && (testA.currentTime = Math.min(+draft.song_start || 0, Math.max(0, testA.duration - 1))); }, { once: true }); testA.play().catch(() => {}); testA.onended = () => { testA = null; drawSong(); }; drawSong(); };
     const auto = el('input', { type: 'checkbox', checked: songAuto() }); auto.onchange = () => { try { localStorage.setItem('xodos-song-auto', auto.checked ? 'on' : 'off'); } catch {} };
-    const modeTabs = el('div', { class: 'tabs' }, ...[['yt', '▶️ Link do YouTube'], ['file', '📁 Arquivo de música']].map(([k, l]) => el('button', { type: 'button', class: songMode === k ? 'active' : '', text: l, onclick: () => { songMode = k; stopTest(); drawSong(); } })));
+    const modeTabs = el('div', { class: 'tabs' }, ...[['yt', '▶️ Link do YouTube'], ['file', 'Arquivo de música']].map(([k, l]) => el('button', { type: 'button', class: songMode === k ? 'active' : '', text: l, onclick: () => { songMode = k; stopTest(); drawSong(); } })));
     if (songMode === 'yt') {
       const link = el('input', { class: 'input', placeholder: 'Cole aqui o link do YouTube', value: isYt ? 'https://youtu.be/' + draft.song_path.slice(3) + (draft.song_start ? '?t=' + draft.song_start : '') : '' });
       const q = el('input', { class: 'input', placeholder: 'Nome da música ou da cantora', value: '' });
       const msg = el('small', { class: 'muted' });
-      const searchA = el('a', { class: 'btn small', target: '_blank', rel: 'noopener noreferrer', href: 'https://www.youtube.com/results?search_query=' }, '🔎 Procurar no YouTube');
+      const searchA = el('a', { class: 'btn small', target: '_blank', rel: 'noopener noreferrer', href: 'https://www.youtube.com/results?search_query=' }, 'Procurar no YouTube');
       const upd = () => { searchA.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q.value.trim() || draft.song_title || 'música'); };
       q.oninput = upd; upd();
       const prev = el('div', { class: 'yt-prev' });
@@ -1848,14 +1848,14 @@ function profileEditor() {
       };
       link.onchange = apply; link.onpaste = () => setTimeout(apply, 0);
       songBox.replaceChildren(
-        el('h3', { class: 'section-title', text: '🎵 Música do perfil' }),
+        el('h3', { class: 'section-title', text: 'Música do perfil' }),
         el('p', { class: 'muted', style: 'margin:-4px 0 0;font-size:12px', text: 'Toca baixinho quando alguém abre o seu perfil, e para quando fecha.' }),
         modeTabs,
         el('div', { class: 'upload-row' }, q, searchA),
-        el('small', { class: 'muted', text: 'Achou? No YouTube toque em Compartilhar → Copiar link e cole aqui embaixo 👇' }),
+        el('small', { class: 'muted', text: 'Achou? No YouTube toque em Compartilhar → Copiar link e cole aqui embaixo.' }),
         field('Link do YouTube', link), msg,
         isYt ? el('div', { class: 'upload-row' },
-          el('button', { type: 'button', class: 'btn small ghost', text: testYt ? '⏹ Parar' : '▶ Ouvir', onclick: () => { if (testYt) { stopTest(); return drawSong(); } stopTest(); testYt = ytPlayer(draft.song_path.slice(3), +draft.song_start || 0, { auto: true, onError: () => { msg.textContent = '😢 Esse vídeo não deixa tocar fora do YouTube. Tente outro (vídeos com "lyrics" ou "áudio" costumam funcionar).'; }, onTitle: tt => { if (!draft.song_title) { draft.song_title = tt.slice(0, 80); title.value = draft.song_title; drawCard(); } } }); prev.replaceChildren(testYt.el); drawSong(); } }),
+          el('button', { type: 'button', class: 'btn small ghost', text: testYt ? '⏹ Parar' : '▶ Ouvir', onclick: () => { if (testYt) { stopTest(); return drawSong(); } stopTest(); testYt = ytPlayer(draft.song_path.slice(3), +draft.song_start || 0, { auto: true, onError: () => { msg.textContent = 'Esse vídeo não deixa tocar fora do YouTube. Tente outro (vídeos com "lyrics" ou "áudio" costumam funcionar).'; }, onTitle: tt => { if (!draft.song_title) { draft.song_title = tt.slice(0, 80); title.value = draft.song_title; drawCard(); } } }); prev.replaceChildren(testYt.el); drawSong(); } }),
           el('button', { type: 'button', class: 'btn small ghost', text: 'Tirar música', onclick: () => { stopTest(); draft.song_path = null; draft.song_title = null; draft.song_start = 0; drawSong(); drawCard(); } })) : null,
         prev,
         isYt ? field('Nome que aparece no perfil', title) : null,
@@ -1865,7 +1865,7 @@ function profileEditor() {
       return;
     }
     songBox.replaceChildren(
-      el('h3', { class: 'section-title', text: '🎵 Música do perfil' }),
+      el('h3', { class: 'section-title', text: 'Música do perfil' }),
       el('p', { class: 'muted', style: 'margin:-4px 0 0;font-size:12px', text: 'Toca baixinho quando alguém abre o seu perfil, e para quando fecha. Arquivo de áudio (mp3, m4a, ogg…) até 8 MB.' }),
       modeTabs,
       el('div', { class: 'upload-row' },
@@ -1911,7 +1911,7 @@ function profileEditor() {
       const { error } = await sb.from('profiles').update(upd).eq('id', st.uid);
       if (error) throw error;
       if (old.length) sb.storage.from('profiles').remove(old);
-      Object.assign(me, upd); Object.assign(st.me, upd); renderAll(); toast('✨ Perfil salvo! Todo mundo já vê a novidade.');
+      Object.assign(me, upd); Object.assign(st.me, upd); renderAll(); toast('Perfil salvo! Todo mundo já vê a novidade.');
       files.avatar = files.banner = files.song = null; drawSong();
       save.classList.add('saved'); busy(save, true, '✓ Salvo!'); setTimeout(() => { save.classList.remove('saved'); busy(save, false, 'Salvar perfil'); }, 2200); saved = true;
     } catch (e) { err.textContent = /duplicate|unique/i.test(e.message || '') ? 'Esse nome de usuário já existe.' : 'Não deu para salvar: ' + (e.message || e); }
@@ -1921,7 +1921,7 @@ function profileEditor() {
   return el('div', { class: 'pe-grid' }, el('aside', { class: 'pe-preview' }, el('div', { class: 'label', text: 'Prévia' }), preview), el('div', { class: 'field pe-form', style: 'gap:14px' },
     el('div', { class: 'upload-row' },
       el('button', { class: 'btn small', text: 'Trocar foto', onclick: () => pick('avatar') }),
-      el('button', { class: 'btn small ghost', text: '🔍 Ajustar zoom', onclick: async () => { if (avatarOrig) return cropAvatar(avatarOrig); if (!draft.avatar_path) return toast('Escolha uma foto primeiro 😊'); const u = await signedUrl('profiles', draft.avatar_path); if (!u) return; try { const bl = await (await fetch(u)).blob(); avatarOrig = new File([bl], 'foto', { type: bl.type || 'image/png' }); origRemote = bl.type === 'image/gif'; cropAvatar(avatarOrig); } catch { toast('Não consegui abrir a foto agora.'); } } }),
+      el('button', { class: 'btn small ghost', text: 'Ajustar zoom', onclick: async () => { if (avatarOrig) return cropAvatar(avatarOrig); if (!draft.avatar_path) return toast('Escolha uma foto primeiro.'); const u = await signedUrl('profiles', draft.avatar_path); if (!u) return; try { const bl = await (await fetch(u)).blob(); avatarOrig = new File([bl], 'foto', { type: bl.type || 'image/png' }); origRemote = bl.type === 'image/gif'; cropAvatar(avatarOrig); } catch { toast('Não consegui abrir a foto agora.'); } } }),
       el('button', { class: 'btn small ghost', text: 'Tirar foto', onclick: () => { files.avatar = null; avatarOrig = null; origRemote = false; draft.avatar_path = null; draft.style.ac = null; refresh(); } }),
       el('button', { class: 'btn small', text: 'Trocar banner', onclick: () => pick('banner') }),
       el('button', { class: 'btn small ghost', text: 'Tirar banner', onclick: () => { files.banner = null; draft.banner_path = null; refresh(); } })),
@@ -2067,7 +2067,7 @@ async function getMicRaw(c) {
   catch (e) {
     if (e.name === 'NotAllowedError' || e.name === 'SecurityError') throw e;
     if (c.input) { // o microfone escolhido não está ligado agora: usa o padrão, mas com as mesmas configurações
-      toast('Não achei o microfone escolhido, usando o padrão do aparelho 🎙️');
+      toast('Não achei o microfone escolhido, usando o padrão do aparelho.');
       try { return await navigator.mediaDevices.getUserMedia({ audio: micConstraints({ ...c, input: '' }) }); } catch {}
     }
     return await navigator.mediaDevices.getUserMedia({ audio: true }); // tenta o microfone padrão, sem exigências
@@ -2246,10 +2246,10 @@ async function listDevices(kind) {
 // app do Windows antigo (até 1.0.2) não mostrava a lista de microfones: oferece atualizar
 const deskOld = () => DESKTOP() && !(window.xodosDesktop.version >= 2);
 function askDeskUpdate() {
-  actionSheet('Pra escolher o microfone, o app do Windows precisa da atualização nova ✨', [{ label: 'Atualizar agora (o app reinicia)', icon: 'i-download', run: async () => {
+  actionSheet('Pra escolher o microfone, o app do Windows precisa da atualização nova.', [{ label: 'Atualizar agora (o app reinicia)', icon: 'i-download', run: async () => {
     let ready = false; try { ready = window.xodosDesktop.onUpdateReady && await new Promise(r => { window.xodosDesktop.onUpdateReady(() => r(true)); setTimeout(() => r(false), 1500); }); } catch {}
     if (ready) { if (V.room) leaveRoom(true); window.xodosDesktop.installUpdate(); }
-    else toast('A atualização ainda está baixando. Feche o app no X e abra de novo daqui a 1 minutinho 💖');
+    else toast('A atualização ainda está baixando. Feche o app no X e abra de novo daqui a 1 minutinho.');
   } }]);
 }
 async function devDiag(where, list) {
@@ -2260,7 +2260,7 @@ async function micPicker() {
   const c = voiceCfg(), mics = await listDevices('audioinput');
   if (!mics.length) { try { devDiag('setinha', (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput')); } catch {} if (deskOld()) return askDeskUpdate(); }
   const cur = mics.some(m => m.id === c.input) ? c.input : '';
-  const pick = (id, name) => { const n = voiceCfg(); n.input = id; saveVoiceCfg(n); V.cfg = n; if (V.room) swapMic(); toast('🎙️ Microfone: ' + name); };
+  const pick = (id, name) => { const n = voiceCfg(); n.input = id; saveVoiceCfg(n); V.cfg = n; if (V.room) swapMic(); toast('Microfone: ' + name); };
   const acts = [{ label: (cur === '' ? '✓ ' : '') + 'Padrão do aparelho', icon: 'i-mic', run: () => pick('', 'padrão do aparelho') },
     ...mics.map(m => ({ label: (cur === m.id ? '✓ ' : '') + m.name, icon: 'i-mic', run: () => pick(m.id, m.name) }))];
   if (canPickOutput()) acts.push({ label: 'Saída de som (fone/caixinha)…', icon: 'i-speaker', run: outputPicker });
@@ -2270,7 +2270,7 @@ async function micPicker() {
 async function outputPicker() {
   const c = voiceCfg(), outs = await listDevices('audiooutput');
   const cur = outs.some(m => m.id === c.output) ? c.output : '';
-  const pick = (id, name) => { const n = voiceCfg(); n.output = id; saveVoiceCfg(n); V.cfg = n; applyOutput(); toast('🔊 Som saindo em: ' + name); };
+  const pick = (id, name) => { const n = voiceCfg(); n.output = id; saveVoiceCfg(n); V.cfg = n; applyOutput(); toast('Som saindo em: ' + name); };
   actionSheet('Por onde sair o som da call?', [{ label: (cur === '' ? '✓ ' : '') + 'Padrão do aparelho', icon: 'i-speaker', run: () => pick('', 'padrão do aparelho') },
     ...outs.map(m => ({ label: (cur === m.id ? '✓ ' : '') + m.name, icon: 'i-speaker', run: () => pick(m.id, m.name) }))]);
 }
@@ -2296,8 +2296,8 @@ function voicePanel() {
   const meterFill = el('i'), meterThr = el('b');
   const meter = el('div', { class: 'vmeter', 'aria-hidden': 'true' }, meterFill, meterThr);
   const testBtn = el('button', { class: 'btn small' });
-  const hearBtn = el('button', { class: 'btn small ghost', text: '🎧 Ouvir minha voz' }); let hearEl = null;
-  hearBtn.onclick = () => { if (!test) return toast('Toque em "Testar microfone" primeiro.'); if (hearEl) { hearEl.srcObject = null; hearEl = null; hearBtn.textContent = '🎧 Ouvir minha voz'; return; } hearEl = new Audio(); hearEl.srcObject = test.stream; hearEl.play().catch(() => {}); hearBtn.textContent = '🔇 Parar de ouvir'; };
+  const hearBtn = el('button', { class: 'btn small ghost', text: 'Ouvir minha voz' }); let hearEl = null;
+  hearBtn.onclick = () => { if (!test) return toast('Toque em "Testar microfone" primeiro.'); if (hearEl) { hearEl.srcObject = null; hearEl = null; hearBtn.textContent = 'Ouvir minha voz'; return; } hearEl = new Audio(); hearEl.srcObject = test.stream; hearEl.play().catch(() => {}); hearBtn.textContent = 'Parar de ouvir'; };
   const fillDevices = async () => {
     let list = []; try { list = await navigator.mediaDevices.enumerateDevices(); } catch {}
     const ins = list.filter(d => d.kind === 'audioinput'), outs = list.filter(d => d.kind === 'audiooutput');
@@ -2306,12 +2306,12 @@ function voicePanel() {
     selIn.value = ins.some(d => d.deviceId === c.input) ? c.input : '';
     selOut.replaceChildren(el('option', { value: '', text: 'Padrão do aparelho' }), ...outs.filter(d => d.deviceId && d.deviceId !== 'default').map((d, i) => el('option', { value: d.deviceId, text: label(d, i, 'Saída') })));
     selOut.value = outs.some(d => d.deviceId === c.output) ? c.output : '';
-    if (!ins.some(d => d.deviceId && d.deviceId !== 'default')) { devDiag('config', ins); if (deskOld() && !box.querySelector('.desk-old')) selIn.after(el('div', { class: 'vnote desk-old' }, '⚠️ O app do Windows precisa atualizar pra mostrar os microfones. ', el('button', { class: 'btn small primary', onclick: askDeskUpdate }, 'Atualizar'))); }
+    if (!ins.some(d => d.deviceId && d.deviceId !== 'default')) { devDiag('config', ins); if (deskOld() && !box.querySelector('.desk-old')) selIn.after(el('div', { class: 'vnote desk-old' }, 'O app do Windows precisa atualizar pra mostrar os microfones. ', el('button', { class: 'btn small primary', onclick: askDeskUpdate }, 'Atualizar'))); }
     return ins.some(d => d.label);
   };
   selIn.onchange = () => set('input', selIn.value, true);
   selOut.onchange = () => set('output', selOut.value);
-  const stopTest = () => { cancelAnimationFrame(raf); if (hearEl) { hearEl.srcObject = null; hearEl = null; hearBtn.textContent = '🎧 Ouvir minha voz'; } if (test) dropChain(test); test = null; testBtn.textContent = '🎙️ Testar microfone'; meterFill.style.width = '0%'; };
+  const stopTest = () => { cancelAnimationFrame(raf); if (hearEl) { hearEl.srcObject = null; hearEl = null; hearBtn.textContent = 'Ouvir minha voz'; } if (test) dropChain(test); test = null; testBtn.textContent = 'Testar microfone'; meterFill.style.width = '0%'; };
   const startTest = async () => {
     if (test) dropChain(test);
     try { test = await buildMic(); } catch (e) { return toast(micErrorText(e)); }
@@ -2326,10 +2326,10 @@ function voicePanel() {
     cb.onchange = () => { c.bgSafe = cb.checked; saveVoiceCfg(c); V.cfg = c;
       if (V.room) { swapMic(); refreshIncoming(); for (const call of V.calls.values()) if (call._key && call._key.endsWith('screen-in') && call._remote) setupScreenAudio(call); refreshRoomView(); }
       if (test) startTest(); draw(); };
-    return el('label', { class: 'check' }, cb, el('span', {}, el('b', { text: 'Modo segundo plano 📱' }), el('br'),
+    return el('label', { class: 'check' }, cb, el('span', {}, el('b', { text: 'Modo segundo plano' }), el('br'),
       el('small', { class: 'muted', text: 'Deixa a call funcionando quando você sai do app. Desliga a IA de ruído e o volume acima de 100%, porque o celular corta esses recursos fora do app.' }))); };
   const toggleIn = () => { const cb = el('input', { type: 'checkbox', checked: !!c.aiIn }); cb.onchange = () => { c.aiIn = cb.checked; saveVoiceCfg(c); V.cfg = c; refreshIncoming(); };
-    return el('label', { class: 'check' }, cb, el('span', {}, el('b', { text: 'Filtrar ruído de quem fala comigo 🎧' }), el('br'), el('small', { class: 'muted', text: 'Limpa o barulho do lado das outras pessoas antes de chegar em você, mesmo que elas não tenham ligado nada.' }))); };
+    return el('label', { class: 'check' }, cb, el('span', {}, el('b', { text: 'Filtrar ruído de quem fala comigo' }), el('br'), el('small', { class: 'muted', text: 'Limpa o barulho do lado das outras pessoas antes de chegar em você, mesmo que elas não tenham ligado nada.' }))); };
   const toggle = (k, title, desc, disabled) => { const cb = el('input', { type: 'checkbox', checked: !!c[k] && !disabled, disabled: !!disabled }); cb.onchange = () => set(k, cb.checked, true);
     return el('label', { class: 'check' + (disabled ? ' dim' : '') }, cb, el('span', {}, el('b', { text: title }), el('br'), el('small', { class: 'muted', text: desc }))); };
   const range = (min, max, step, val, fmt, on) => { const r = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(val), class: 'vrange' }); const out = el('span', { class: 'muted', text: fmt(val) }); r.oninput = () => { out.textContent = fmt(+r.value); on(+r.value); }; return el('div', { class: 'vrange-row' }, r, out); };
@@ -2344,18 +2344,18 @@ function voicePanel() {
       el('div', { class: 'field' }, el('span', { class: 'label', text: 'Teste' }), meter, el('div', { class: 'upload-row' }, testBtn, hearBtn),
         el('small', { class: 'muted', text: 'A barra fica rosa quando o seu som passa para a chamada. O tracinho é a sensibilidade. Com fone, "Ouvir minha voz" mostra como os outros te ouvem, já com a limpeza.' })),
       el('h3', { class: 'section-title', text: 'Sons de notificação' }),
-      ...[['dm', 'Mensagem no privado 💌', 'Apita quando alguém te manda mensagem no privado.'], ['mention', 'Quando me marcam', 'Apita quando alguém te menciona ou responde você num servidor.'], ['all', 'Toda mensagem nos servidores', 'Apita a cada mensagem nova nos canais (pode ficar barulhento).']].map(([k, title, desc]) => {
+      ...[['dm', 'Mensagem no privado', 'Apita quando alguém te manda mensagem no privado.'], ['mention', 'Quando me marcam', 'Apita quando alguém te menciona ou responde você num servidor.'], ['all', 'Toda mensagem nos servidores', 'Apita a cada mensagem nova nos canais (pode ficar barulhento).']].map(([k, title, desc]) => {
         const cb = el('input', { type: 'checkbox', checked: !!soundCfg()[k] });
         cb.onchange = () => { const n = soundCfg(); n[k] = cb.checked; try { localStorage.setItem('xodos-sounds', JSON.stringify(n)); } catch {} if (cb.checked) msgPing(k); };
         return el('label', { class: 'check' }, cb, el('span', {}, el('b', { text: title }), el('br'), el('small', { class: 'muted', text: desc })));
       }),
       el('h3', { class: 'section-title', text: 'Modo de áudio' }),
       el('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Modo de áudio' },
-        modeOpt('voice', '🗣️ Voz', 'Melhor sem fone. Tira eco e ruído, mas no celular o som fica com cara de ligação.'),
-        modeOpt('hq', '🎧 Alta qualidade', 'Use com fone. Som estéreo e mais nítido, sem o "modo ligação" do celular.')),
+        modeOpt('voice', 'Voz', 'Melhor sem fone. Tira eco e ruído, mas no celular o som fica com cara de ligação.'),
+        modeOpt('hq', 'Alta qualidade', 'Use com fone. Som estéreo e mais nítido, sem o "modo ligação" do celular.')),
       hq ? el('p', { class: 'vnote', text: 'No modo alta qualidade o cancelamento de eco fica desligado. Sem fone, as pessoas podem ouvir o próprio eco. No iPhone o sistema ainda trata o microfone ligado como chamada, mas o som que você manda fica melhor.' }) : null,
       el('h3', { class: 'section-title', text: 'Processamento de voz' }),
-      toggle('ai', 'Supressão de ruído forte (IA) ✨', 'Limpa o barulho em volta o tempo todo, até enquanto você fala: rua, TV, ventilador, cachorro, teclado.', c.bgSafe),
+      toggle('ai', 'Supressão de ruído forte (IA)', 'Limpa o barulho em volta o tempo todo, até enquanto você fala: rua, TV, ventilador, cachorro, teclado.', c.bgSafe),
       c.bgSafe ? null : toggleIn(),
       toggle('noise', 'Supressão de ruído do navegador', 'Uma limpeza mais leve, que soma com a de cima.'),
       toggle('echo', 'Cancelamento de eco', hq ? 'Desligado no modo alta qualidade.' : 'Evita que as pessoas se ouçam pelo seu alto-falante.', hq),
@@ -2365,8 +2365,8 @@ function voicePanel() {
       c.gateAuto ? null : range(-90, -10, 1, c.gate, v => v + ' dB', v => { c.gate = v; saveVoiceCfg(c); V.cfg = c; meterThr.style.left = ((v + 90) / 90 * 100) + '%'; }),
       el('h3', { class: 'section-title', text: 'Modo do microfone' }),
       el('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Modo do microfone' },
-        el('button', { type: 'button', class: 'theme-opt' + (!c.ptt ? ' active' : ''), role: 'radio', 'aria-checked': String(!c.ptt), onclick: () => { c.ptt = false; saveVoiceCfg(c); V.cfg = c; applyMic(); draw(); refreshRoomView(); } }, el('b', { text: '🗣️ Detecção de voz' }), el('small', { text: 'O microfone manda som quando você fala.' })),
-        el('button', { type: 'button', class: 'theme-opt' + (c.ptt ? ' active' : ''), role: 'radio', 'aria-checked': String(!!c.ptt), onclick: () => { c.ptt = true; saveVoiceCfg(c); V.cfg = c; applyMic(); draw(); refreshRoomView(); } }, el('b', { text: '🎙️ Apertar para falar' }), el('small', { text: 'O microfone só liga enquanto você segura uma tecla ou o botão.' }))),
+        el('button', { type: 'button', class: 'theme-opt' + (!c.ptt ? ' active' : ''), role: 'radio', 'aria-checked': String(!c.ptt), onclick: () => { c.ptt = false; saveVoiceCfg(c); V.cfg = c; applyMic(); draw(); refreshRoomView(); } }, el('b', { text: 'Detecção de voz' }), el('small', { text: 'O microfone manda som quando você fala.' })),
+        el('button', { type: 'button', class: 'theme-opt' + (c.ptt ? ' active' : ''), role: 'radio', 'aria-checked': String(!!c.ptt), onclick: () => { c.ptt = true; saveVoiceCfg(c); V.cfg = c; applyMic(); draw(); refreshRoomView(); } }, el('b', { text: 'Apertar para falar' }), el('small', { text: 'O microfone só liga enquanto você segura uma tecla ou o botão.' }))),
       c.ptt ? el('div', { class: 'ptt-key-row' }, el('span', { text: 'Tecla:' }), el('kbd', { text: c.pttLabel || 'V' }),
         el('button', { type: 'button', class: 'btn small', text: 'Trocar tecla', onclick: e => { const b = e.currentTarget; b.textContent = 'Aperte a tecla…'; window.__pttCapture = true;
           const h = ev => { ev.preventDefault(); window.__pttCapture = false; document.removeEventListener('keydown', h, true); if (ev.code !== 'Escape') { c.pttKey = ev.code; c.pttLabel = ev.key === ' ' ? 'Espaço' : (ev.key.length === 1 ? ev.key.toUpperCase() : ev.key); saveVoiceCfg(c); V.cfg = c; } draw(); };
@@ -2378,7 +2378,7 @@ function voicePanel() {
       el('div', { class: 'field' }, el('span', { class: 'label', text: 'Volume do meu microfone' }), range(0, 2, .05, c.inVol, v => Math.round(v * 100) + '%', v => { c.inVol = v; saveVoiceCfg(c); V.cfg = c; if (V.chain && V.chain.gain) V.chain.gain.gain.value = v; if (test && test.gain) test.gain.gain.value = v; })),
       el('div', { class: 'field' }, el('span', { class: 'label', text: 'Volume das pessoas' }), range(0, 2, .05, c.outVol, v => Math.round(v * 100) + '%', v => { const ctx = ac(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); for (const cl of V.calls.values()) cl._boostTried = false; c.outVol = v; saveVoiceCfg(c); V.cfg = c; applyOutput(); })),
       el('p', { class: 'muted', style: 'margin:0;font-size:13px', text: 'As configurações ficam salvas neste aparelho e valem na hora, mesmo no meio da chamada.' }));
-    if (!test) testBtn.textContent = '🎙️ Testar microfone';
+    if (!test) testBtn.textContent = 'Testar microfone';
   };
   fillDevices().then(draw); draw();
   box._cleanup = stopTest;
@@ -2424,7 +2424,7 @@ function themePanel() {
   const grid = el('div', { class: 'theme-grid', role: 'radiogroup', 'aria-label': 'Tema' });
   const snow = el('input', { type: 'checkbox' }); snow.checked = snowOn();
   snow.onchange = () => { try { localStorage.setItem('xodos-snow', snow.checked ? 'on' : 'off'); } catch {} syncSnow(); saveLook(); };
-  const snowRow = el('label', { class: 'snow-toggle' }, snow, '❄️ Neve caindo na tela');
+  const snowRow = el('label', { class: 'snow-toggle' }, snow, 'Neve caindo na tela');
   const draw = () => { snowRow.hidden = !/^natal/.test(currentTheme()); grid.replaceChildren(...opts.map(([k, name, desc]) => el('button', { class: 'theme-opt' + (currentTheme() === k ? ' active' : ''), role: 'radio', 'aria-checked': String(currentTheme() === k), onclick: () => { applyTheme(k); draw(); saveLook(); } },
     el('div', { class: 'theme-prev ' + k, 'aria-hidden': 'true' }, el('i', { class: 'r' }), el('i', { class: 's' }), el('div', { class: 'c' }, el('span'), el('span'), el('span'))),
     el('b', { text: name }), el('small', { text: desc })))); };
@@ -2447,7 +2447,7 @@ async function openAdmin(tab) {
       const nonce = (() => { try { return localStorage.getItem('xodos-unlock'); } catch { return null; } })();
       if (!nonce) return;
       const { data } = await sb.rpc('admin_claim_unlock', { nonce });
-      if (data) { try { localStorage.removeItem('xodos-unlock'); } catch {} clearInterval(poll); close(); toast('Painel liberado por 30 dias neste aparelho 🛡️'); openAdmin(); }
+      if (data) { try { localStorage.removeItem('xodos-unlock'); } catch {} clearInterval(poll); close(); toast('Painel liberado por 30 dias neste aparelho'); openAdmin(); }
       else if (manual) info.textContent = 'Ainda não chegou a confirmação. Abra o link do email e toque em "Sim, fui eu".';
     };
     btn.onclick = async () => {
@@ -2458,7 +2458,7 @@ async function openAdmin(tab) {
       const otp = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'implicit', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'xodos-otp' } });
       const { error } = await otp.auth.signInWithOtp({ email: st.email, options: { shouldCreateUser: false, emailRedirectTo: BASE + '?liberar=' + nonce } });
       if (error) { busy(btn, false, 'Mandar link para o meu email'); info.textContent = /rate|seconds/i.test(error.message) ? 'Espere um pouco antes de pedir outro link.' : 'Não deu para enviar: ' + error.message; return; }
-      btn.textContent = 'Link enviado ✉️'; check.hidden = false;
+      btn.textContent = 'Link enviado'; check.hidden = false;
       info.textContent = 'Abra o email em qualquer aparelho ou navegador, toque no link e confirme "Sim, fui eu". O painel abre aqui sozinho.';
       clearInterval(poll); let n = 0; poll = setInterval(() => { if (++n > 200 || !document.body.contains(btn)) return clearInterval(poll); tryClaim(false); }, 3000);
     };
@@ -2476,10 +2476,10 @@ async function openAdmin(tab) {
   const { data: until } = await sb.rpc('admin_unlock_until');
   let closeAdmin;
   const lockBtn = el('button', { class: 'btn small ghost', onclick: async () => {
-    await sb.rpc('admin_lock'); st.adminUnlocked = false; closeAdmin(); renderAll(); toast('Painel trancado 🔒');
+    await sb.rpc('admin_lock'); st.adminUnlocked = false; closeAdmin(); renderAll(); toast('Painel trancado');
   } }, icon('i-lock'), 'Trancar o painel agora');
   const status = el('div', { class: 'unlock-status' },
-    el('span', { text: until ? '🛡️ Liberado neste aparelho até ' + new Date(until).toLocaleDateString('pt-BR') : '🛡️ Liberado por enquanto (até 1 hora)' }), lockBtn);
+    el('span', { text: until ? 'Liberado neste aparelho até ' + new Date(until).toLocaleDateString('pt-BR') : 'Liberado por enquanto (até 1 hora)' }), lockBtn);
   closeAdmin = modal('Painel da administração', el('div', { class: 'field', style: 'gap:16px' }, status, tabs, body), { wide: true });
   show(typeof tab === 'string' && T[tab] ? tab : (pending().length ? 'pedidos' : 'convites'));
 }
@@ -2515,9 +2515,9 @@ async function adminTab(t, reload) {
       const max = i.max_uses || 1, used = i.uses || (i.used_by ? 1 : 0), full = used >= max, expired = new Date(i.expires_at) < new Date();
       const who = (usesBy.get(i.code) || (i.used_by ? [i.used_by] : [])).map(id => (st.profiles.get(id) || {}).display_name || 'alguém');
       const dead = full || expired;
-      const status = full ? `✔️ Esgotado (${used} de ${max}) · não funciona mais`
+      const status = full ? `Esgotado (${used} de ${max}) · não funciona mais`
         : expired ? `⌛ Vencido${used ? ` (${used} de ${max} usados)` : ''} · não funciona mais`
-        : `🟢 Valendo · ${max === 1 ? 'para 1 pessoa' : `${used} de ${max} vagas usadas`} · vence em ${new Date(i.expires_at).toLocaleDateString('pt-BR')}`;
+        : `Valendo · ${max === 1 ? 'para 1 pessoa' : `${used} de ${max} vagas usadas`} · vence em ${new Date(i.expires_at).toLocaleDateString('pt-BR')}`;
       return el('div', { class: 'list-row' }, el('div', { class: 't' },
           el('b', {}, el('span', { text: i.code, style: 'font-family:ui-monospace,monospace;letter-spacing:.08em' }), max > 1 ? el('span', { class: 'inv-badge', text: `até ${max}` }) : null),
           el('small', { class: dead ? 'inv-dead' : 'inv-ok', text: status }),
@@ -2612,7 +2612,7 @@ function openCreateServer() {
     if (file) { try { const path = await uploadServerIcon(file); await sb.from('servers').update({ icon_path: path }).eq('id', sid); } catch { toast('O servidor foi criado, mas o ícone não subiu.'); } }
     await Promise.all([loadServers(), loadChannels()]);
     close(); openServer(sid);
-    toast('Servidor criado! Chame o pessoal nas configurações ⚙️');
+    toast('Servidor criado! Chame o pessoal nas configurações.');
   };
   close = modal('Criar servidor', el('div', { class: 'field', style: 'gap:14px' },
     el('p', { class: 'muted', style: 'margin:0', text: 'Um cantinho separado, com canais e salas de voz só seus. Você escolhe quem entra, entre as pessoas do Xodó\'S.' }),
@@ -2631,7 +2631,7 @@ function openChannelCreate(sv, kind = 'text') {
     if (type.value === 'text') n = n.toLowerCase().replace(/\s+/g, '-');
     busy(btn, true, 'Criando…');
     const { data, error } = await sb.from('channels').insert({ server_id: sv.id, name: n, kind: type.value, topic: topic.value.trim(), position: serverChannels(sv.id).length }).select().single();
-    if (error) { busy(btn, false, 'Criar canal'); return toast(sv.is_main ? 'Destrave o painel da administração pelo email antes (escudo 🛡️).' : 'Não deu para criar o canal.'); }
+    if (error) { busy(btn, false, 'Criar canal'); return toast(sv.is_main ? 'Destrave o painel da administração pelo email antes (no escudo).' : 'Não deu para criar o canal.'); }
     await loadChannels(); close(); setView({ kind: data.kind === 'voice' ? 'room' : 'channel', id: data.id });
   };
   close = modal('Novo canal em ' + sv.name, el('div', { class: 'field', style: 'gap:12px' }, field('Tipo', type), field('Nome', name), field('Assunto', topic), btn));
@@ -2667,7 +2667,7 @@ function openServerSettings(sv, startTab) {
           const { error } = await sb.from('servers').update(upd).eq('id', cur.id); if (error) throw error;
           if (file && cur.icon_path) sb.storage.from('media').remove([cur.icon_path]);
           await loadServers(); renderAll(); toast('Servidor salvo!');
-        } catch { toast(cur.is_main ? 'Destrave o painel da administração pelo email antes (escudo 🛡️).' : 'Não deu para salvar.'); }
+        } catch { toast(cur.is_main ? 'Destrave o painel da administração pelo email antes (no escudo).' : 'Não deu para salvar.'); }
         busy(save, false, 'Salvar');
       };
       const kids = [pick.el, field('Nome do servidor', name), save];
@@ -2698,7 +2698,7 @@ function openServerSettings(sv, startTab) {
         el('h3', { class: 'section-title', text: 'Adicionar pessoas do Xodó\'S' }),
         ...(outside.length ? outside.map(p => row(p, el('button', { class: 'btn small primary', text: 'Adicionar', onclick: async () => {
           const { error } = await sb.rpc('add_server_member', { s: cur.id, uid: p.id }); if (error) return toast('Não deu para adicionar.');
-          await loadServers(); renderAll(); toast(p.display_name + ' entrou em ' + cur.name + ' 💖'); reload(); } })))
+          await loadServers(); renderAll(); toast(p.display_name + ' entrou em ' + cur.name); reload(); } })))
           : [el('p', { class: 'muted', style: 'margin:0', text: 'Todo mundo do Xodó\'S já está aqui.' })]));
     }
     if (t === 'cargos') return rolesTab(cur, reload);
@@ -2720,7 +2720,7 @@ function openServerSettings(sv, startTab) {
 /* ---------------- cargos (configurações do servidor) ---------------- */
 const ROLE_COLORS = ['#FF3E96', '#EE6AA7', '#FF83FA', '#B865F0', '#6C8CFF', '#3FB8C4', '#3FC27A', '#F2B33D', '#FF7A45', '#E5484D'];
 function rolesTab(sv, reload) {
-  const err = sv.is_main ? 'Destrave o painel da administração pelo email antes (escudo 🛡️).' : 'Não deu para salvar.';
+  const err = sv.is_main ? 'Destrave o painel da administração pelo email antes (no escudo).' : 'Não deu para salvar.';
   const roles = serverRoles(sv.id);
   const editor = el('div');
   const openEditor = (role) => {
@@ -2754,7 +2754,7 @@ function rolesTab(sv, reload) {
     editor.replaceChildren(el('div', { class: 'role-editor' },
       el('h3', { class: 'section-title', text: role ? 'Editar cargo' : 'Novo cargo' }), preview,
       field('Nome', name), el('div', { class: 'field' }, el('span', { class: 'label', text: 'Cor' }), sw),
-      el('label', { class: 'check' }, mod, el('span', {}, el('b', { text: 'Moderação 🛡️' }), el('br'), el('small', { class: 'muted', text: 'Pode criar e apagar canais e apagar mensagens de qualquer pessoa neste servidor.' }))),
+      el('label', { class: 'check' }, mod, el('span', {}, el('b', { text: 'Moderação' }), el('br'), el('small', { class: 'muted', text: 'Pode criar e apagar canais e apagar mensagens de qualquer pessoa neste servidor.' }))),
       save, people));
     editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -2973,7 +2973,7 @@ function nextKakaNote() {
   const body = el('div', { class: 'kaka-note' },
     el('div', { class: 'kaka-note-head' }, avatarEl(KAKA, 56), el('div', {}, el('b', {}, 'Kaká ', el('span', { class: 'bot-tag', text: 'BOT' })), el('small', { class: 'muted', text: 'mandou um recadinho só para você 💌' }))),
     el('p', { class: 'kaka-note-text', text: n.content }),
-    el('button', { class: 'btn primary', text: 'Recebido 💖', onclick: () => closeFn && closeFn() }));
+    el('button', { class: 'btn primary', text: 'Recebido', onclick: () => closeFn && closeFn() }));
   closeFn = modal('Recadinho da Kaká', body, { onClose: done });
 }
 
@@ -3178,7 +3178,7 @@ function renderRoom() {
   const stage = el('div', { class: 'room-stage' },
     el('div', { class: 'room' + (focusView ? ' focus-mode' : screens.childElementCount ? ' stage-mode' : ''), style: screens.childElementCount ? '--n:' + screens.childElementCount : null }, focusView, !focusView && screens.childElementCount ? screens : null, closedRow,
       focusView ? null : people.length ? tiles : el('div', { class: 'empty' }, el('b', { text: 'Sala vazia' }), 'Entre e chame o pessoal.'),
-      here && !focusView && !screens.childElementCount ? el('p', { class: 'muted', style: 'text-align:center;font-size:13px;margin:0', text: DESKTOP() ? 'Som do jogo: em Compartilhar tela, escolha a janela do jogo — vai só o som dele, ninguém se ouve ✨' : 'Som do jogo: compartilhe a JANELA do jogo com "Compartilhar áudio" marcado — vai só o som dele, sem eco da call (Chrome ou Edge no Windows).' }) : null),
+      here && !focusView && !screens.childElementCount ? el('p', { class: 'muted', style: 'text-align:center;font-size:13px;margin:0', text: DESKTOP() ? 'Som do jogo: em Compartilhar tela, escolha a janela do jogo — vai só o som dele, ninguém se ouve.' : 'Som do jogo: compartilhe a JANELA do jogo com "Compartilhar áudio" marcado — vai só o som dele, sem eco da call (Chrome ou Edge no Windows).' }) : null),
     bar);
   const lay = main.querySelector('.room-layout');
   if (lay && lay.dataset.room === c.id) { // só atualiza o palco: o chat (e o que você está digitando) fica intacto
@@ -3279,7 +3279,7 @@ async function joinRoom(id) {
   if (V.room === id) return isDmRoom(id) ? setView({ kind: 'dm', id: id.slice(3) }) : openRoom(id);
   if (V.joining) return toast('Calma, já estou entrando na sala…');
   V.joining = id; refreshRoomView();
-  const slow = setTimeout(() => { if (V.joining === id) toast('Se aparecer um aviso pedindo o microfone, toque em Permitir 🎙️'); }, 6000);
+  const slow = setTimeout(() => { if (V.joining === id) toast('Se aparecer um aviso pedindo o microfone, toque em Permitir.'); }, 6000);
   try { await joinRoomNow(id); }
   catch (e) { console.warn('joinRoom', e); toast('Não consegui entrar na sala (' + ((e && (e.name || e.message)) || 'erro') + '). Feche e abra o app e tente de novo.'); }
   finally { clearTimeout(slow); V.joining = null; refreshRoomView(); }
@@ -3334,14 +3334,14 @@ function callDm(tid) {
     clearInterval(ringing && ringing.t);
     const send = () => st.lobby && st.lobby.send({ type: 'broadcast', event: 'ring', payload: { to: other, from: st.uid, tid } });
     const t0 = Date.now(); send();
-    ringing = { tid, t: setInterval(() => { const p = st.presence[other]; if (V.room !== r || (p && p.room === r) || Date.now() - t0 > 40000) { clearInterval(ringing.t); if (V.room === r && !(p && p.room === r)) toast(nameOf(other) + ' não atendeu 📞'); ringing = null; drawDmCall(); return; } send(); }, 3500) };
+    ringing = { tid, t: setInterval(() => { const p = st.presence[other]; if (V.room !== r || (p && p.room === r) || Date.now() - t0 > 40000) { clearInterval(ringing.t); if (V.room === r && !(p && p.room === r)) toast(nameOf(other) + ' não atendeu'); ringing = null; drawDmCall(); return; } send(); }, 3500) };
     drawDmCall();
   });
 }
 let ringBox = null;
 function onRing(pl) {
   if (!pl || pl.to !== st.uid || !pl.tid) return;
-  if (pl.action === 'no') { if (ringing && ringing.tid === pl.tid) { clearInterval(ringing.t); ringing = null; toast(nameOf(pl.from) + ' não pode atender agora 💔'); if (V.room === 'dm:' + pl.tid) leaveRoom(); } return; }
+  if (pl.action === 'no') { if (ringing && ringing.tid === pl.tid) { clearInterval(ringing.t); ringing = null; toast(nameOf(pl.from) + ' não pode atender agora'); if (V.room === 'dm:' + pl.tid) leaveRoom(); } return; }
   const t = st.threads.find(x => x.id === pl.tid); if (!t || otherOf(t) !== pl.from) return; // só quem é da conversa
   if (V.room === 'dm:' + pl.tid) return;
   if (ringBox) { ringBox._seen = Date.now(); return; }
@@ -3367,7 +3367,7 @@ function drawDmCall() {
   if (!mine && !theirs) { box.hidden = true; return box.replaceChildren(); }
   box.hidden = false;
   const person = (p, uid, here) => el('div', { class: 'dmc-p' + (here ? '' : ' away'), 'data-cu': uid }, avatarEl(p, 56, { speak: true }), el('small', { text: here ? (p ? p.display_name : '') : 'chamando…' }));
-  if (!mine) return box.replaceChildren(el('div', { class: 'dmc-row' }, person(op, other, true), el('div', { class: 'dmc-t' }, el('b', { text: (op ? op.display_name : 'Alguém') + ' está na ligação' }), el('small', { text: 'Entre pra conversar 💬' })),
+  if (!mine) return box.replaceChildren(el('div', { class: 'dmc-row' }, person(op, other, true), el('div', { class: 'dmc-t' }, el('b', { text: (op ? op.display_name : 'Alguém') + ' está na ligação' }), el('small', { text: 'Entre pra conversar' })),
     el('button', { class: 'btn primary', onclick: () => callDm(t.id) }, icon('i-mic'), 'Entrar')));
   // vídeos: câmeras e telas dos dois
   const media = el('div', { class: 'dmc-media' });
@@ -3382,7 +3382,7 @@ function drawDmCall() {
   const oc = V.cams.get(other); if (oc) media.append(tile(camVideo(other, oc), nameOf(other), 'cam'));
   if (V.cam) { const mv = camVideo(st.uid, V.cam); mv.classList.toggle('mirror', V.camFacing === 'user'); media.append(tile(mv, 'Você', 'cam')); }
   box.replaceChildren(el('div', { class: 'dmc-row' }, person(st.profiles.get(st.uid) || st.me, st.uid, true), person(op, other, theirs),
-    el('div', { class: 'dmc-t' }, el('b', { text: theirs ? 'Em ligação 📞' : 'Chamando ' + (op ? op.display_name : '') + '…' }), el('small', { text: theirs ? 'Só vocês dois escutam' : 'Esperando atender' })),
+    el('div', { class: 'dmc-t' }, el('b', { text: theirs ? 'Em ligação' : 'Chamando ' + (op ? op.display_name : '') + '…' }), el('small', { text: theirs ? 'Só vocês dois escutam' : 'Esperando atender' })),
     ),
     media.childElementCount ? media : null,
     el('div', { class: 'room-bar dmc-bar' }, ...callControls({ dm: true })));
@@ -3697,7 +3697,7 @@ function shareQualityPicker(onChange) {
     const row = (title, k, opts) => el('div', { class: 'share-audio', role: 'radiogroup', 'aria-label': title },
       ...[...opts].map(([v, lab]) => el('button', { type: 'button', class: 'chip' + (q[k] === v ? ' on' : ''), role: 'radio', 'aria-checked': String(q[k] === v), onclick: () => set(k, v) }, Array.isArray(lab) ? lab[0] : lab)));
     box.replaceChildren(el('div', { class: 'preview', text: 'Resolução' }), row('Resolução', 'r', SHARE_RES), el('div', { class: 'preview', text: 'Quadros por segundo (FPS)' }), row('Quadros por segundo', 'f', SHARE_FPS),
-      el('p', { class: 'vnote', text: q.r === 'src' || (q.r === '1080' && q.f === '60') ? '⚡ Qualidade alta pesa mais na internet de quem transmite e de quem assiste. Se travar, diminua.' : 'No Auto, a qualidade se ajusta ao tipo de transmissão.' }));
+      el('p', { class: 'vnote', text: q.r === 'src' || (q.r === '1080' && q.f === '60') ? 'Qualidade alta pesa mais na internet de quem transmite e de quem assiste. Se travar, diminua.' : 'No Auto, a qualidade se ajusta ao tipo de transmissão.' }));
   };
   draw(); return box;
 }
@@ -3714,7 +3714,7 @@ async function applyShareQuality() {
 function openShareQuality() {
   const ov = el('div', { class: 'overlay sheet-ov', onclick: e => { if (e.target === ov) ov.remove(); } },
     el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Qualidade da transmissão' },
-      el('div', { class: 'preview', text: '📺 Qualidade da transmissão' }), shareQualityPicker(applyShareQuality),
+      el('div', { class: 'preview', text: 'Qualidade da transmissão' }), shareQualityPicker(applyShareQuality),
       el('button', { class: 'sheet-btn cancel', text: 'Pronto', onclick: () => ov.remove() })));
   document.body.append(ov);
 }
@@ -3734,21 +3734,21 @@ async function toggleScreen() {
     window: isMac ? 'No Mac, só vai som de uma aba do Chrome (escolha a aba e marque "Compartilhar áudio da aba"). Som de jogos e apps não vai.'
       : 'Na próxima tela escolha a aba "Janela", clique no jogo e deixe "Compartilhar áudio" marcado. Vai só o som do jogo: ninguém se ouve.',
     tab: 'Para filmes, YouTube e streaming: na próxima tela escolha a aba "Guia/Aba do Chrome", clique na aba do vídeo e marque "Compartilhar áudio da guia". Vai só o som dela: ninguém se ouve.',
-    system: '⚠️ Vai TODO o som do computador: Discord e ' + (ownAudioSafe() ? 'tudo menos a call do Xodó\'S (essa é tirada sozinha).' : 'as vozes da call também — quem fala vai se ouvir, mesmo com fone.') + ' Na próxima tela escolha "Tela inteira" e marque "Compartilhar áudio do sistema".',
+    system: 'Atenção: vai TODO o som do computador: Discord e ' + (ownAudioSafe() ? 'tudo menos a call do Xodó\'S (essa é tirada sozinha).' : 'as vozes da call também — quem fala vai se ouvir, mesmo com fone.') + ' Na próxima tela escolha "Tela inteira" e marque "Compartilhar áudio do sistema".',
     none: 'Só a imagem vai. Nenhum som do seu computador é transmitido.'
   };
   const tipEl = el('p', { class: 'vnote' });
   const modes = el('div', { class: 'share-audio', role: 'radiogroup', 'aria-label': 'Som da transmissão' });
   const drawModes = () => {
-    modes.replaceChildren(...(desk ? [['window', '🎮 Só o programa'], ['system', '🔊 Computador'], ['none', '🔇 Sem som']] : [['window', '🎮 Só o jogo'], ['tab', '🌐 Aba do navegador'], ['system', '🔊 Computador todo'], ['none', '🔇 Sem som']]).map(([k, label]) =>
+    modes.replaceChildren(...(desk ? [['window', 'Só o programa'], ['system', 'Computador'], ['none', 'Sem som']] : [['window', 'Só o jogo'], ['tab', 'Aba do navegador'], ['system', 'Computador todo'], ['none', 'Sem som']]).map(([k, label]) =>
       el('button', { type: 'button', class: 'chip' + (mode === k ? ' on' : ''), role: 'radio', 'aria-checked': String(mode === k), onclick: () => { mode = k; try { localStorage.setItem('xodos-share-audio', k); } catch {} drawModes(); } }, label)));
-    tipEl.textContent = '🔊 ' + tips[mode];
+    tipEl.textContent = tips[mode];
   };
   drawModes();
   const ov = el('div', { class: 'overlay sheet-ov', onclick: e => { if (e.target === ov) ov.remove(); } },
     el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Compartilhar tela' },
       el('div', { class: 'preview', text: 'Som da transmissão' }), modes, tipEl,
-      !desk && isWin ? el('p', { class: 'vnote desk-tip' }, '💻 Quer mandar só o som do jogo, sem ninguém se ouvir? ', el('a', { href: DESKTOP_DOWNLOAD, target: '_blank', rel: 'noopener noreferrer', text: 'Baixe o Xodó\'S para Windows' }), '.') : null,
+      !desk && isWin ? el('p', { class: 'vnote desk-tip' }, 'Quer mandar só o som do jogo, sem ninguém se ouvir? ', el('a', { href: DESKTOP_DOWNLOAD, target: '_blank', rel: 'noopener noreferrer', text: 'Baixe o Xodó\'S para Windows' }), '.') : null,
       shareQualityPicker(),
       el('div', { class: 'preview', text: 'O que você vai transmitir?' }),
       ...Object.entries(SHARE_PRESETS).map(([k, pr]) => el('button', { class: 'sheet-btn share-opt', onclick: () => { ov.remove(); startScreen(k); } }, el('span', {}, el('b', { text: pr.label }), el('br'), el('small', { class: 'muted', text: pr.desc })))),
@@ -3811,7 +3811,7 @@ async function desktopGrab(pr) {
       return stream;
     }
     stream.addTrack(dest.stream.getAudioTracks()[0]);
-    if (!src.screen && mode === 'window') toast('🎮 Indo só o som de "' + src.name.slice(0, 40) + '" — ninguém se ouve ✨');
+    if (!src.screen && mode === 'window') toast('Indo só o som de "' + src.name.slice(0, 40) + '" — ninguém se ouve');
   } catch (e) { console.warn('som do app', e); stopDesktopAudio(); toast('Não consegui pegar o som. Foi só a imagem.'); }
   return stream;
 }
@@ -3866,7 +3866,7 @@ async function switchScreen() {
   old.getTracks().forEach(t => t.stop());
   if (!at && shareAudioMode() !== 'none') toast('A tela nova foi sem som. Para o som ir, deixe "Compartilhar áudio" marcado na tela de escolha.');
   syncCalls(); track(); refreshRoomView();
-  toast('Tela trocada sem cortar a transmissão ✨');
+  toast('Tela trocada sem cortar a transmissão');
 }
 async function startScreen(kind) {
   const pr = sharePreset(kind);
@@ -4018,7 +4018,7 @@ async function checkUpdate() {
     const busy = V.room || V.screen || [...document.querySelectorAll('textarea, input[type="text"]')].some(x => x.value && x.value.trim());
     if (!busy) return location.reload();
     updAsked = true;
-    const bar = el('div', { class: 'update-bar', role: 'status' }, el('span', { text: '✨ Saiu uma versão nova do Xodó\'S' }),
+    const bar = el('div', { class: 'update-bar', role: 'status' }, el('span', { text: 'Saiu uma versão nova do Xodó\'S' }),
       el('button', { class: 'btn primary', text: 'Atualizar', onclick: () => { if (V.room) leaveRoom(true); location.reload(); } }),
       el('button', { class: 'icon-btn', 'aria-label': 'Depois', onclick: () => bar.remove() }, icon('i-x')));
     document.body.append(bar);
@@ -4033,7 +4033,7 @@ if (DESKTOP() && typeof window.xodosDesktop.onUpdateReady === 'function') {
   let shown = false;
   window.xodosDesktop.onUpdateReady(() => {
     if (shown) return; shown = true;
-    const bar = el('div', { class: 'update-bar', role: 'status' }, el('span', { text: '✨ Atualização do app pronta' }),
+    const bar = el('div', { class: 'update-bar', role: 'status' }, el('span', { text: 'Atualização do app pronta' }),
       el('button', { class: 'btn primary', text: 'Reiniciar', onclick: () => { if (V.room) leaveRoom(true); window.xodosDesktop.installUpdate(); } }),
       el('button', { class: 'icon-btn', 'aria-label': 'Depois (instala ao fechar o app)', title: 'Depois: instala sozinha quando você fechar o app', onclick: () => bar.remove() }, icon('i-x')));
     document.body.append(bar);
