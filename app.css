@@ -1581,3 +1581,7 @@ body.resizing iframe, body.resizing video { pointer-events: none; }
 .av.av-sm .frame { inset: -13%; }
 .av.av-sm .deco, .av.av-sm .frame { z-index: 1; }
 .av.av-sm .dot { z-index: 4; }
+/* efeitos animados do perfil ficam atrás das informações (continuam aparecendo no fundo e no banner) */
+.pcard2 .pc-fx { z-index: 0; }
+.pcard2 .pc-top, .pcard2 .pc-body { position: relative; z-index: 1; }
+.pcard2 > .pc-fx { -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 140px, rgba(0,0,0,.12) 215px, rgba(0,0,0,.08) 100%); mask-image: linear-gradient(to bottom, #000 0, #000 140px, rgba(0,0,0,.12) 215px, rgba(0,0,0,.08) 100%); }
