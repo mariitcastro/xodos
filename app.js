@@ -1111,12 +1111,21 @@ async function sendMessage(v, text, file, gif, replyTo) {
   st.plain.set(data.id, payload);
   addIncoming(data);
 }
+// app do Windows: aviso perto do relógio quando chega DM/menção com o app escondido ou sem foco
+function deskNotify(m, v, kind) {
+  if (!window.xodosDesktop || typeof window.xodosDesktop.notify !== 'function' || (document.hasFocus() && !document.hidden)) return;
+  const who = nameOf(authorOf(m));
+  const ch = m.channel_id && st.channels.find(c => c.id === m.channel_id);
+  const txt = m.thread_id ? 'Te mandou uma mensagem' : String(m.content || '').replace(/\s+/g, ' ').trim() || 'Mandou um anexo';
+  try { window.xodosDesktop.notify({ title: kind === 'dm' ? who : who + (ch ? ' em #' + ch.name : ''), body: txt, view: v }); } catch {}
+}
 function addIncoming(m) {
   const v = m.thread_id ? { kind: 'dm', id: m.thread_id } : { kind: 'channel', id: m.channel_id }, k = vkey(v);
   const box = st.msgs.get(k);
   if (box) { if (box.list.some(x => x.id === m.id)) return; box.list.push(m); }
   const mine = authorOf(m) === st.uid, sv = m.channel_id ? serverOf(m.channel_id) : null;
   const pingKind = mine || m.kind === 'join' ? null : m.thread_id ? 'dm' : (mentionsMe(m.content, sv, m.author_id) || repliesToMe(m)) ? 'mention' : 'all';
+  if (pingKind === 'dm' || pingKind === 'mention') deskNotify(m, v, pingKind);
   if (k === vkey(st.view)) {
     if (box) appendMessage(m);
     if (st.view.kind === 'room' && !V.chatOpen && !mine) { V.chatUnread++; updateChatBadge(); msgPing(pingKind === 'all' ? 'all' : pingKind); }
@@ -1611,6 +1620,12 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 32, date: '12/12/2026', title: 'App do Windows na bandeja', items: [
+    'Apertar o X não fecha mais o app: ele continua rodando do lado do relógio',
+    'Clique no ícone pra abrir de novo, ou com o botão direito pra sair de vez',
+    'Dá pra escolher abrir junto com o Windows e desligar a bandeja no menu do ícone',
+    'Chegou mensagem privada ou menção com o app escondido? Aparece um aviso do Windows',
+  ] },
   { id: 31, date: '07/12/2026', title: 'Mais bonitinho no celular', items: [
     'Abas de amigos cabem certinho na tela',
     'Campo de adicionar amigo mais confortável de digitar',
@@ -4091,6 +4106,7 @@ setTimeout(checkUpdate, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 2000); });
 
 /* app de Windows: a "casca" do app se atualiza sozinha; quando a nova estiver baixada, oferece reiniciar */
+if (DESKTOP() && typeof window.xodosDesktop.onNotifyClick === 'function') window.xodosDesktop.onNotifyClick(v => { if (v && (v.kind === 'dm' || v.kind === 'channel') && v.id) { try { setView({ kind: v.kind, id: v.id }); } catch {} } });
 if (DESKTOP() && typeof window.xodosDesktop.onUpdateError === 'function') window.xodosDesktop.onUpdateError(m => { window.__xodosReport && window.__xodosReport('diag update: ' + m); });
 if (DESKTOP() && typeof window.xodosDesktop.onUpdateReady === 'function') {
   let shown = false;

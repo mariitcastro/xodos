@@ -4,11 +4,12 @@ const { contextBridge, ipcRenderer } = require('electron');
 if (location.origin === 'https://mariitcastro.github.io' && location.pathname.startsWith('/xodos/')) {
   let onPcm = null, onEnded = null, onUpdate = null;
   ipcRenderer.on('xd:update-ready', () => { if (onUpdate) onUpdate(); });
+  let onNotifClick = null; ipcRenderer.on('xd:notify-click', (_e, v) => { if (onNotifClick) onNotifClick(v); });
   let onUpdErr = null; ipcRenderer.on('xd:update-error', (_e, m) => { if (onUpdErr) onUpdErr(String(m || '')); });
   ipcRenderer.on('xd:pcm', (_e, chunk) => { if (onPcm) onPcm(chunk); });
   ipcRenderer.on('xd:audio-ended', (_e, why) => { if (onEnded) onEnded(String(why || '')); });
   contextBridge.exposeInMainWorld('xodosDesktop', {
-    version: 2,
+    version: 3,
     appVersion: () => ipcRenderer.invoke('xd:version'),
     sources: () => ipcRenderer.invoke('xd:sources'),
     choose: id => ipcRenderer.invoke('xd:choose', String(id || '')),
@@ -18,6 +19,9 @@ if (location.origin === 'https://mariitcastro.github.io' && location.pathname.st
     onAudioEnded: cb => { onEnded = typeof cb === 'function' ? cb : null; },
     onUpdateReady: cb => { onUpdate = typeof cb === 'function' ? cb : null; ipcRenderer.invoke('xd:update-status').then(r => { if (r && onUpdate) onUpdate(); }); },
     installUpdate: () => ipcRenderer.invoke('xd:update-install'),
+    notify: o => ipcRenderer.invoke('xd:notify', { title: String(o && o.title || ''), body: String(o && o.body || ''), view: o && o.view ? { kind: String(o.view.kind || ''), id: String(o.view.id || '') } : null }),
+    onNotifyClick: cb => { onNotifClick = typeof cb === 'function' ? cb : null; },
+    show: () => ipcRenderer.invoke('xd:show'),
     onUpdateError: cb => { onUpdErr = typeof cb === 'function' ? cb : null; }
   });
 }
