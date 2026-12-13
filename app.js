@@ -1655,6 +1655,8 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 34, date: '13/12/2026', title: 'Tela cheia que não fecha sozinha', items: [
+    ['🖥️', 'Quem assiste uma transmissão em tela cheia não sai mais dela quando alguém entra na sala, muta ou quando quem transmite volta pro Xodó\'S']] },
   { id: 33, date: '13/12/2026', title: 'Spotify no perfil', items: [
     ['🎧', 'Agora dá pra colocar uma música do Spotify no perfil: vá em Meu perfil → Música do perfil → Spotify e cole o link'],
     ['💿', 'Também vale álbum, playlist ou episódio de podcast'],
@@ -3213,8 +3215,21 @@ function callControls(opts = {}) {
 }
 // redesenha a sala aberta (canal de voz) ou a ligação do privado
 const inDmCallView = () => !!(V.room && st.view && st.view.kind === 'dm' && 'dm:' + st.view.id === V.room);
+// quem está vendo uma transmissão em tela cheia não pode ser tirado dela quando a sala muda
+// (alguém entrou, mutou, quem transmite voltou pro Xodó'S…): segura o redesenho até sair da tela cheia
+function holdFullscreen() {
+  const f = document.fullscreenElement; if (!f || !f.isConnected || !f.matches('.screen, .dmc-v')) return false;
+  const v = f.querySelector('video'), uid = v && v.dataset.uid;
+  if (uid && V.screens.has(uid)) { const s = V.screens.get(uid); if (v.srcObject !== s) { v.srcObject = s; v.play().catch(() => {}); } }
+  const s = v && v.srcObject, gone = uid ? !V.screens.has(uid) : v === V.preview ? !V.screen : false;
+  const live = !!V.room && !gone && !!s && s.getVideoTracks().some(t => t.readyState === 'live');
+  if (!live) { document.exitFullscreen().catch(() => {}); return false; }
+  V.fsPending = true; return true;
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && V.fsPending) { V.fsPending = false; refreshRoomView(); renderMini(); } });
 function refreshRoomView() { if (st.view && st.view.kind === 'room') renderRoom(); else if (st.view && st.view.kind === 'dm') drawDmCall(); }
 function renderRoom() {
+  if (holdFullscreen()) return;
   const main = $('#main'), c = st.channels.find(x => x.id === st.view.id);
   if (!c) return setView(firstChannel());
   const here = V.room === c.id;
@@ -3497,6 +3512,7 @@ setInterval(() => { const tEl = document.querySelector('#dmCall .dmc-timer'); if
 function drawDmCall() {
   const box = $('#dmCall'); if (!box) return;
   if (V.dmVolDrag) { V.dmVolRedraw = true; return; } // não redesenha enquanto arrasta o volume
+  if (holdFullscreen()) return;
   const t = st.threads.find(x => x.id === box.dataset.tid); if (!t) return box.replaceChildren();
   const r = 'dm:' + t.id, other = otherOf(t), op = st.profiles.get(other), pp = st.presence[other];
   const mine = V.room === r, theirs = !!(pp && pp.room === r);
