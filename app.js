@@ -1621,15 +1621,15 @@ function openSettings(tab = 'perfil') {
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
   { id: 32, date: '12/12/2026', title: 'App do Windows na bandeja', items: [
-    'Apertar o X não fecha mais o app: ele continua rodando do lado do relógio',
-    'Clique no ícone pra abrir de novo, ou com o botão direito pra sair de vez',
-    'Dá pra escolher abrir junto com o Windows e desligar a bandeja no menu do ícone',
-    'Chegou mensagem privada ou menção com o app escondido? Aparece um aviso do Windows',
+    ['🪟', 'Apertar o X não fecha mais o app: ele continua rodando do lado do relógio'],
+    ['🖱️', 'Clique no ícone pra abrir de novo, ou com o botão direito pra sair de vez'],
+    ['⚙️', 'Dá pra escolher abrir junto com o Windows e desligar a bandeja no menu do ícone'],
+    ['🔔', 'Chegou mensagem privada ou menção com o app escondido? Aparece um aviso do Windows'],
   ] },
   { id: 31, date: '07/12/2026', title: 'Mais bonitinho no celular', items: [
-    'Abas de amigos cabem certinho na tela',
-    'Campo de adicionar amigo mais confortável de digitar',
-    'Aviso de novidades ocupa uma linha só, sem apertar o texto',
+    ['📱', 'Abas de amigos cabem certinho na tela'],
+    ['✍️', 'Campo de adicionar amigo mais confortável de digitar'],
+    ['✨', 'Aviso de novidades ocupa uma linha só, sem apertar o texto'],
   ] },
   { id: 30, date: '07/12/2026', title: 'Cada grupo no seu cantinho', items: [
     ['🏠', 'Quem chega no Xodó\'S começa sem servidor e entra quando alguém adiciona'],
