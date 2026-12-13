@@ -1467,10 +1467,45 @@ function ytPlayer(id, start, { auto = false, vol = 35, onState, onError, onTitle
     destroy() { if (dead) return; dead = true; removeEventListener('message', onMsg); cmd('pauseVideo'); fr.remove(); }
   };
 }
+// Spotify: link → "sp:track/ID" (também álbum, playlist e episódio de podcast)
+const songIsLink = v => /^(yt|sp):/.test(String(v || ''));
+function spParse(v) {
+  const t = String(v || '').trim();
+  let m = t.match(/^spotify:(track|album|playlist|episode):([A-Za-z0-9]{22})$/);
+  if (!m) { let u; try { u = new URL(/^https?:/i.test(t) ? t : 'https://' + t); } catch { return null; } if (u.hostname !== 'open.spotify.com') return null; m = u.pathname.match(/^\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|album|playlist|episode)\/([A-Za-z0-9]{22})/); }
+  return m ? { kind: m[1], id: m[2] } : null;
+}
+const SP_ORIGIN = 'https://open.spotify.com';
+function spPlayer(path, start, { auto = false, onState } = {}) {
+  const [kind, id] = String(path).split('/'), big = kind === 'album' || kind === 'playlist';
+  const fr = el('iframe', { class: 'sp-frame' + (big ? ' big' : ''), src: `${SP_ORIGIN}/embed/${kind}/${id}?utm_source=generator`, title: 'Música do Spotify', allow: 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin' });
+  let dead = false, seeked = !start;
+  const cmd = o => { try { fr.contentWindow.postMessage(o, SP_ORIGIN); } catch {} };
+  const onMsg = e => {
+    if (e.origin !== SP_ORIGIN || e.source !== fr.contentWindow) return;
+    const d = e.data || {};
+    if (d.type === 'ready' && auto) cmd({ command: 'play' });
+    else if (d.type === 'playback_update' && d.payload) {
+      const playing = !d.payload.isPaused; onState && onState(playing);
+      if (playing && !seeked && kind === 'track') { seeked = true; cmd({ command: 'seek', timestamp: start }); }
+    }
+  };
+  addEventListener('message', onMsg);
+  return { el: fr, destroy() { if (dead) return; dead = true; removeEventListener('message', onMsg); cmd({ command: 'pause' }); fr.remove(); } };
+}
+function profileSp(p) {
+  let box = null, sp = null;
+  return {
+    btn: null,
+    attach(el_) { box = el_; if (!box) return; sp = spPlayer(String(p.song_path).slice(3), +p.song_start || 0, { auto: songAuto(), onState: v => box.classList.toggle('playing', v) }); box.classList.add('sp'); box.replaceChildren(sp.el); },
+    stop() { sp && sp.destroy(); }
+  };
+}
 // música do perfil: começa baixinho quando alguém abre o cartão e para ao fechar
 const songAuto = () => { try { return localStorage.getItem('xodos-song-auto') !== 'off'; } catch { return true; } };
 function profileSong(p) {
   if (String(p.song_path).startsWith('yt:')) return profileYt(p);
+  if (String(p.song_path).startsWith('sp:')) return profileSp(p);
   let a = null, box = null, fadeT = null, dead = false;
   const target = () => V.room ? .12 : .35; // em chamada fica bem baixinho pra não atrapalhar a conversa
   const btn = el('button', { class: 'pc-song-btn', 'aria-label': 'Tocar música', title: 'Tocar / pausar', onclick: () => a && !a.paused ? pause() : play() }, el('span', { text: '▶' }));
@@ -1620,6 +1655,11 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 33, date: '13/12/2026', title: 'Spotify no perfil', items: [
+    ['🎧', 'Agora dá pra colocar uma música do Spotify no perfil: vá em Meu perfil → Música do perfil → Spotify e cole o link'],
+    ['💿', 'Também vale álbum, playlist ou episódio de podcast'],
+    ['⏱️', 'Dá pra escolher em que parte a música começa'],
+    ['🔓', 'Quem está logado no Spotify ouve a música inteira; quem não está ouve um trechinho de 30 segundos']] },
   { id: 32, date: '12/12/2026', title: 'App do Windows na bandeja', items: [
     ['🪟', 'Apertar o X não fecha mais o app: ele continua rodando do lado do relógio'],
     ['🖱️', 'Clique no ícone pra abrir de novo, ou com o botão direito pra sair de vez'],
@@ -1848,16 +1888,48 @@ function profileEditor() {
   let testA = null, testYt = null, songMode = null;
   const stopTest = () => { if (testA) { testA.pause(); testA = null; } if (testYt) { testYt.destroy(); testYt = null; } };
   const drawSong = () => {
-    const has = files.song || draft.song_path, isYt = String(draft.song_path || '').startsWith('yt:') && !files.song;
-    if (songMode == null) songMode = isYt ? 'yt' : 'file';
+    const has = files.song || draft.song_path, isYt = String(draft.song_path || '').startsWith('yt:') && !files.song, isSp = String(draft.song_path || '').startsWith('sp:') && !files.song;
+    if (songMode == null) songMode = isYt ? 'yt' : isSp ? 'sp' : 'file';
     const title = el('input', { class: 'input', maxlength: '80', placeholder: 'Nome da música (ex.: Cantora - Música)', value: draft.song_title || '' });
     title.oninput = () => { draft.song_title = title.value; drawCard(); };
     const start = el('input', { class: 'input', style: 'max-width:110px', placeholder: '0:00', value: mmss(+draft.song_start || 0), 'aria-label': 'Começar em' });
     start.onchange = () => { draft.song_start = Math.min(3600, parseMmss(start.value)); start.value = mmss(draft.song_start); };
     const pickSong = () => { const f = el('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.ogg,.wav,.aac,.flac,.webm' }); f.onchange = () => { const x = f.files[0]; if (!x) return; if (!audioType(x)) return toast('Esse arquivo não parece uma música (use mp3, m4a, ogg ou wav).'); if (x.size > 8 * 1024 * 1024) return toast('A música pode ter até 8 MB. Tente um trecho menor ou um mp3.'); stopTest(); files.song = x; if (!draft.song_title) draft.song_title = x.name.replace(/\.[^.]+$/, '').slice(0, 80); draft.song_start = 0; drawSong(); drawCard(); }; f.click(); };
-    const test = async () => { if (testA) return stopTest(), drawSong(); if (isYt) return; const u = files.song ? URL.createObjectURL(files.song) : await signedUrl('profiles', draft.song_path); if (!u) return; testA = new Audio(u); testA.volume = .35; testA.addEventListener('loadedmetadata', () => { testA && (testA.currentTime = Math.min(+draft.song_start || 0, Math.max(0, testA.duration - 1))); }, { once: true }); testA.play().catch(() => {}); testA.onended = () => { testA = null; drawSong(); }; drawSong(); };
+    const test = async () => { if (testA) return stopTest(), drawSong(); if (isYt || isSp) return; const u = files.song ? URL.createObjectURL(files.song) : await signedUrl('profiles', draft.song_path); if (!u) return; testA = new Audio(u); testA.volume = .35; testA.addEventListener('loadedmetadata', () => { testA && (testA.currentTime = Math.min(+draft.song_start || 0, Math.max(0, testA.duration - 1))); }, { once: true }); testA.play().catch(() => {}); testA.onended = () => { testA = null; drawSong(); }; drawSong(); };
     const auto = el('input', { type: 'checkbox', checked: songAuto() }); auto.onchange = () => { try { localStorage.setItem('xodos-song-auto', auto.checked ? 'on' : 'off'); } catch {} };
-    const modeTabs = el('div', { class: 'tabs' }, ...[['yt', '▶️ Link do YouTube'], ['file', 'Arquivo de música']].map(([k, l]) => el('button', { type: 'button', class: songMode === k ? 'active' : '', text: l, onclick: () => { songMode = k; stopTest(); drawSong(); } })));
+    const modeTabs = el('div', { class: 'tabs' }, ...[['sp', 'Spotify'], ['yt', 'YouTube'], ['file', 'Arquivo de música']].map(([k, l]) => el('button', { type: 'button', class: songMode === k ? 'active' : '', text: l, onclick: () => { songMode = k; stopTest(); drawSong(); } })));
+    if (songMode === 'sp') {
+      const link = el('input', { class: 'input', placeholder: 'Cole aqui o link do Spotify', value: isSp ? 'https://open.spotify.com/' + draft.song_path.slice(3) : '' });
+      const q = el('input', { class: 'input', placeholder: 'Nome da música ou da cantora', value: '' });
+      const msg = el('small', { class: 'muted' });
+      const searchA = el('a', { class: 'btn small', target: '_blank', rel: 'noopener noreferrer', href: SP_ORIGIN + '/search' }, 'Procurar no Spotify');
+      const upd = () => { const t = q.value.trim() || draft.song_title || ''; searchA.href = SP_ORIGIN + '/search' + (t ? '/' + encodeURIComponent(t) : ''); };
+      q.oninput = upd; upd();
+      const apply = () => {
+        if (!link.value.trim()) { msg.textContent = ''; return; }
+        if (/spotify\.link|spoti\.fi/i.test(link.value)) { msg.textContent = 'Esse é um link curtinho. Abra ele no navegador e copie o endereço que aparecer (começa com open.spotify.com).'; return; }
+        const r = spParse(link.value);
+        if (!r) { msg.textContent = 'Esse link não parece do Spotify. Na música, toque em ⋯ → Compartilhar → Copiar link.'; return; }
+        stopTest(); files.song = null; const np = 'sp:' + r.kind + '/' + r.id, changed = draft.song_path !== np; draft.song_path = np;
+        if (changed) { draft.song_start = 0; if (!draft.song_title || /\.(mp3|m4a|ogg|wav)$/i.test(draft.song_title)) draft.song_title = ''; }
+        msg.textContent = 'Link certinho!'; drawSong(); drawCard();
+      };
+      link.onchange = apply; link.onpaste = () => setTimeout(apply, 0);
+      const prev = el('div', { class: 'sp-prev' });
+      if (isSp) { stopTest(); testYt = spPlayer(draft.song_path.slice(3), 0); prev.replaceChildren(testYt.el); }
+      songBox.replaceChildren(
+        el('h3', { class: 'section-title', text: 'Música do perfil' }),
+        el('p', { class: 'muted', style: 'margin:-4px 0 0;font-size:12px', text: 'Aparece no seu perfil com o player do Spotify. Quem não estiver logado no Spotify ouve um trechinho de 30 segundos.' }),
+        modeTabs,
+        el('div', { class: 'upload-row' }, q, searchA),
+        el('small', { class: 'muted', text: 'Achou? Na música toque em ⋯ → Compartilhar → Copiar link e cole aqui embaixo. Também vale álbum ou playlist.' }),
+        field('Link do Spotify', link), msg,
+        prev,
+        isSp ? el('div', { class: 'upload-row' }, el('button', { type: 'button', class: 'btn small ghost', text: 'Tirar música', onclick: () => { stopTest(); draft.song_path = null; draft.song_title = null; draft.song_start = 0; drawSong(); drawCard(); } })) : null,
+        isSp && draft.song_path.startsWith('sp:track/') ? field('Começar em (minuto:segundo)', start) : null,
+        el('label', { class: 'check-row' }, auto, el('span', { text: 'Tocar sozinho quando eu abrir o perfil de alguém' })));
+      return;
+    }
     if (songMode === 'yt') {
       const link = el('input', { class: 'input', placeholder: 'Cole aqui o link do YouTube', value: isYt ? 'https://youtu.be/' + draft.song_path.slice(3) + (draft.song_start ? '?t=' + draft.song_start : '') : '' });
       const q = el('input', { class: 'input', placeholder: 'Nome da música ou da cantora', value: '' });
@@ -1929,8 +2001,8 @@ function profileEditor() {
       if (files.song) {
         busy(save, true, 'Enviando a música…'); const ty = audioType(files.song);
         const path = `${st.uid}/song-${uuid()}.${AUDIO_EXT[ty] || 'mp3'}`; const { error } = await sb.storage.from('profiles').upload(path, files.song, { contentType: ty, cacheControl: '31536000' }); if (error) throw error;
-        upd.song_path = path; if (me.song_path && !me.song_path.startsWith('yt:')) old.push(me.song_path);
-      } else if (draft.song_path !== me.song_path) { upd.song_path = draft.song_path || null; if (me.song_path && !me.song_path.startsWith('yt:')) old.push(me.song_path); }
+        upd.song_path = path; if (me.song_path && !songIsLink(me.song_path)) old.push(me.song_path);
+      } else if (draft.song_path !== me.song_path) { upd.song_path = draft.song_path || null; if (me.song_path && !songIsLink(me.song_path)) old.push(me.song_path); }
       const hasSong = files.song || draft.song_path;
       upd.song_title = hasSong ? (String(draft.song_title || '').trim().slice(0, 80) || null) : null; upd.song_start = hasSong ? Math.max(0, Math.min(3600, +draft.song_start || 0)) : 0;
       stopTest();

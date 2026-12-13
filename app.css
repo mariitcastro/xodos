@@ -1599,3 +1599,9 @@ body.resizing iframe, body.resizing video { pointer-events: none; }
   .fr-add-box .btn { flex: 1; justify-content: center; }
   .tabs { mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent); padding-right: 16px; }
 }
+
+/* música do Spotify no perfil */
+.sp-frame { display: block; width: 100%; height: 80px; border: 0; border-radius: 12px; background: transparent; color-scheme: normal; }
+.sp-frame.big { height: 152px; }
+.pc-song.sp { padding: 0; border: 0; background: none; display: block; }
+.sp-prev:empty { display: none; }
