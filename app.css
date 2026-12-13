@@ -1639,3 +1639,5 @@ body.resizing iframe, body.resizing video { pointer-events: none; }
 .wt-unmute { white-space: nowrap; }
 .wt-host.float .wt-unmute { font-size: 12px; padding: 6px 12px; bottom: 8px; }
 .wt-host.float .wt-btn.danger { display: none; }
+.wt-cc { font-size: 11px; letter-spacing: .02em; opacity: .7; }
+.wt-cc.on { background: #fff; color: #111; opacity: 1; }

@@ -1655,6 +1655,10 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 37, date: '13/12/2026', title: 'Legenda e YouTube Premium no Assistir junto', items: [
+    ['💬', 'Botão CC no player pra ligar ou desligar a legenda (cada um escolhe a sua)'],
+    ['⭐', 'Tem YouTube Premium? No app do Windows, entre na sua conta do YouTube pelo Assistir junto e os vídeos vêm sem anúncios'],
+    ['🌐', 'No navegador, se você já estiver logada(o) no YouTube, também vem sem anúncios']] },
   { id: 36, date: '13/12/2026', title: 'Assistir junto', items: [
     ['📺', 'Novo botão "Assistir junto" nas salas de voz e ligações: cole um link do YouTube e o vídeo toca sincronizado pra todo mundo'],
     ['🎬', 'Cada um assiste no próprio aparelho, com qualidade cheia, e não trava quando quem começou troca de janela'],
@@ -3448,6 +3452,9 @@ function leaveRoom(quiet) {
 /* ---------------- assistir junto: vídeo do YouTube tocando sincronizado pra todo mundo da sala ----------------
    Cada um assiste no próprio aparelho (qualidade cheia, sem gastar a internet de quem começou).
    Play, pausa, pular e trocar de vídeo vão pelo canal "lobby" só para quem está na mesma sala. */
+// youtube.com (e não o -nocookie): assim quem está logado no YouTube (Premium) assiste sem anúncios
+const WT_ORIGIN = 'https://www.youtube.com';
+const wtCc = () => { try { return localStorage.getItem('xodos-wt-cc') === 'on'; } catch { return false; } };
 const wtNow = s => s.t + (s.playing ? (performance.now() - s.at) / 1000 : 0);
 const wtVol = () => { try { const x = localStorage.getItem('xodos-wt-vol'); return x != null && +x >= 0 && +x <= 100 ? +x : 70; } catch { return 70; } };
 const roomPeople = () => Object.entries(st.presence).filter(([u, p]) => u !== st.uid && p.room === V.room && roomAllows(u)).map(([u]) => u);
@@ -3503,14 +3510,15 @@ function wtPlayer() {
   if (p && p.vid === s.vid) return p;
   const host = p ? p.host : null;
   if (p) p.kill();
-  const src = `${YT_ORIGIN}/embed/${s.vid}?enablejsapi=1&controls=0&disablekb=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&fs=0&autoplay=${s.playing ? 1 : 0}&start=${Math.floor(wtNow(s))}&origin=${encodeURIComponent(location.origin)}`;
+  const src = `${WT_ORIGIN}/embed/${s.vid}?enablejsapi=1&controls=0&cc_load_policy=${wtCc() ? 1 : 0}&hl=pt-BR&cc_lang_pref=pt&disablekb=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&fs=0&autoplay=${s.playing ? 1 : 0}&start=${Math.floor(wtNow(s))}&origin=${encodeURIComponent(location.origin)}`;
   const fr = el('iframe', { class: 'wt-frame', src, title: 'Assistir junto', allow: 'autoplay; encrypted-media; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin' });
   p = { vid: s.vid, fr, ready: false, cur: wtNow(s), curAt: performance.now(), dur: 0, ps: -1, lastSeek: 0, title: '', muted: false, err: '' };
-  p.cmd = (func, args = []) => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), YT_ORIGIN); } catch {} };
+  p.cmd = (func, args = []) => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), WT_ORIGIN); } catch {} };
   p.onMsg = e => {
-    if (e.origin !== YT_ORIGIN || e.source !== fr.contentWindow) return;
+    if (e.origin !== WT_ORIGIN || e.source !== fr.contentWindow) return;
     let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
-    if (d.event === 'onReady') { p.ready = true; p.cmd('unMute'); p.cmd('setVolume', [wtVol()]); wtSync(true); }
+    if (d.event === 'onReady') { p.ready = true; p.cmd('unMute'); p.cmd('setVolume', [wtVol()]); wtSync(true); wtApplyCc(p); }
+    else if (d.event === 'onApiChange') wtApplyCc(p);
     else if (d.event === 'onError') { p.err = 'Esse vídeo não deixa tocar fora do YouTube. Escolha outro em "Trocar vídeo".'; wtDraw(); }
     else if (d.event === 'onStateChange' || d.event === 'infoDelivery') {
       const i = d.event === 'onStateChange' ? { playerState: d.info } : (d.info || {});
@@ -3525,7 +3533,7 @@ function wtPlayer() {
     }
   };
   addEventListener('message', p.onMsg);
-  fr.addEventListener('load', () => { const hi = () => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_ORIGIN); } catch {} }; hi(); setTimeout(hi, 400); setTimeout(hi, 1200); setTimeout(hi, 3000); });
+  fr.addEventListener('load', () => { const hi = () => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), WT_ORIGIN); } catch {} }; hi(); setTimeout(hi, 400); setTimeout(hi, 1200); setTimeout(hi, 3000); });
   p.kill = () => { removeEventListener('message', p.onMsg); clearTimeout(p.blockT); clearTimeout(p.noteT); p.cmd('pauseVideo'); fr.remove(); };
   V.wtp = p;
   wtBuildHost(p, host);
@@ -3550,6 +3558,7 @@ function wtBuildHost(p, oldHost) {
     el('div', { class: 'wt-bar' },
       p.playBtn, p.time, p.seek,
       el('span', { class: 'wt-volbox' }, icon('i-speaker'), vol),
+      p.ccBtn = el('button', { class: 'wt-btn wt-cc', 'aria-label': 'Legenda', title: 'Legenda (só pra você)', onclick: wtToggleCc }, 'CC'),
       el('button', { class: 'wt-btn', 'aria-label': 'Trocar vídeo', title: 'Trocar vídeo', onclick: openWatchTogether }, icon('i-swap')),
       el('button', { class: 'wt-btn', 'aria-label': 'Tela cheia', title: 'Tela cheia', onclick: wtFull }, icon('i-full')),
       el('button', { class: 'wt-btn danger', 'aria-label': 'Encerrar pra todo mundo', title: 'Encerrar pra todo mundo', onclick: () => { wtSend('stop'); wtEnd(); } }, icon('i-x'))),
@@ -3557,6 +3566,13 @@ function wtBuildHost(p, oldHost) {
   if (!host.isConnected) document.body.append(host);
   p.host = host;
 }
+// legenda: cada um escolhe a sua (fica guardado)
+function wtApplyCc(p) {
+  if (!p || !p.ready) return;
+  if (wtCc()) { p.cmd('loadModule', ['captions']); p.cmd('setOption', ['captions', 'track', { languageCode: 'pt' }]); }
+  else { p.cmd('unloadModule', ['captions']); p.cmd('unloadModule', ['cc']); }
+}
+function wtToggleCc() { const on = !wtCc(); try { localStorage.setItem('xodos-wt-cc', on ? 'on' : 'off'); } catch {} wtApplyCc(V.wtp); wtDraw(); toast(on ? 'Legenda ligada (se o vídeo tiver)' : 'Legenda desligada'); }
 function wtFull() { const p = V.wtp; if (!p) return; if (document.fullscreenElement === p.host) document.exitFullscreen().catch(() => {}); else if (p.host.requestFullscreen) p.host.requestFullscreen().catch(() => {}); }
 function wtDraw() {
   const p = V.wtp, s = V.wt; if (!p || !s) return;
@@ -3566,6 +3582,7 @@ function wtDraw() {
   p.title_.textContent = p.title || 'Assistir junto';
   p.msg.hidden = !p.err; p.msg.textContent = p.err;
   p.unmute.hidden = !p.muted;
+  p.ccBtn.classList.toggle('on', wtCc()); p.ccBtn.setAttribute('aria-pressed', String(wtCc()));
   p.host.classList.toggle('paused', !s.playing);
 }
 // o player fica fora da sala (pra não recarregar a cada redesenho) e se encaixa no espaço reservado nela
@@ -3619,7 +3636,10 @@ function openWatchTogether() {
     el('p', { class: 'muted', style: 'margin:0', text: 'O vídeo toca ao mesmo tempo pra todo mundo da sala, cada um no seu aparelho, com qualidade cheia. Qualquer um pode dar play, pausar e pular.' }),
     el('div', { class: 'upload-row' }, q, searchA),
     field('Link do YouTube', link), msg,
-    el('button', { class: 'btn primary', onclick: go }, icon('i-tv'), V.wt ? 'Trocar pra todo mundo' : 'Assistir com a sala')));
+    el('button', { class: 'btn primary', onclick: go }, icon('i-tv'), V.wt ? 'Trocar pra todo mundo' : 'Assistir com a sala'),
+    window.xodosDesktop && typeof window.xodosDesktop.ytLogin === 'function'
+      ? el('button', { type: 'button', class: 'btn small ghost', onclick: () => window.xodosDesktop.ytLogin() }, 'Tem YouTube Premium? Entre na sua conta do YouTube aqui no app pra assistir sem anúncios')
+      : el('small', { class: 'muted', text: DESKTOP() ? 'Tem YouTube Premium? Atualize o app do Xodó\'S pra poder entrar na sua conta do YouTube.' : 'Tem YouTube Premium? Se você estiver logada(o) no YouTube neste navegador, os vídeos vêm sem anúncios.' })));
   setTimeout(() => link.focus(), 50);
 }
 /* ---------------- ligação no privado: uma "sala" só das duas pessoas da conversa ---------------- */
@@ -4409,6 +4429,7 @@ setTimeout(checkUpdate, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 2000); });
 
 /* app de Windows: a "casca" do app se atualiza sozinha; quando a nova estiver baixada, oferece reiniciar */
+if (DESKTOP() && typeof window.xodosDesktop.onYtLogin === 'function') window.xodosDesktop.onYtLogin(() => { toast('Pronto, conta do YouTube conectada!'); if (V.wt && V.wtp) { const s = V.wt; V.wtp.vid = ''; wtApply({ ...s, t: wtNow(s), at: performance.now() }); } });
 if (DESKTOP() && typeof window.xodosDesktop.onNotifyClick === 'function') window.xodosDesktop.onNotifyClick(v => { if (v && (v.kind === 'dm' || v.kind === 'channel') && v.id) { try { setView({ kind: v.kind, id: v.id }); } catch {} } });
 if (DESKTOP() && typeof window.xodosDesktop.onUpdateError === 'function') window.xodosDesktop.onUpdateError(m => { window.__xodosReport && window.__xodosReport('diag update: ' + m); });
 if (DESKTOP() && typeof window.xodosDesktop.onUpdateReady === 'function') {

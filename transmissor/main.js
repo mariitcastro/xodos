@@ -156,6 +156,32 @@ ipcMain.handle('xd:notify', (e, o) => {
   return true;
 });
 ipcMain.handle('xd:show', e => { if (sender(e)) showWin(); return true; });
+
+// entrar na conta do YouTube (Premium = sem anúncios no "Assistir junto"): a sessão é a mesma do app,
+// então o vídeo dentro do Xodó'S já reconhece a conta. O Google recusa login em apps com "Electron" no nome do navegador.
+let ytWin = null;
+const chromeUA = () => session.defaultSession.getUserAgent().replace(/\s(Electron|xodos-desktop|Xodos)\/\S+/gi, '');
+ipcMain.handle('xd:yt-login', e => {
+  if (!sender(e)) return false;
+  if (ytWin && !ytWin.isDestroyed()) { ytWin.focus(); return true; }
+  ytWin = new BrowserWindow({ width: 520, height: 720, parent: win || undefined, title: 'Entrar no YouTube', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  ytWin.webContents.setUserAgent(chromeUA());
+  ytWin.webContents.setWindowOpenHandler(({ url }) => { ytWin.loadURL(url); return { action: 'deny' }; });
+  const okHost = u => { try { const h = new URL(u).hostname; return /(^|\.)(google\.com|youtube\.com|gstatic\.com|google\.com\.br|googleusercontent\.com)$/.test(h); } catch { return false; } };
+  ytWin.webContents.on('will-navigate', (ev, url) => { if (!okHost(url)) { ev.preventDefault(); if (/^https?:\/\//.test(url)) shell.openExternal(url); } });
+  let done = false;
+  ytWin.webContents.on('did-navigate', async (_ev, url) => {
+    if (done || !/^https:\/\/(www\.|m\.)?youtube\.com\/?(\?|$|feed)/.test(url)) return;
+    const c = await session.defaultSession.cookies.get({ url: 'https://www.youtube.com', name: 'LOGIN_INFO' }).catch(() => []);
+    if (!c.length) return;
+    done = true; setTimeout(() => { if (ytWin && !ytWin.isDestroyed()) ytWin.close(); }, 600);
+    if (win && !win.isDestroyed()) win.webContents.send('xd:yt-login');
+  });
+  ytWin.on('closed', () => { ytWin = null; });
+  ytWin.loadURL('https://accounts.google.com/ServiceLogin?service=youtube&hl=pt-BR&continue=' + encodeURIComponent('https://www.youtube.com/'));
+  return true;
+});
 // atualização automática da "casca" do app: baixa sozinha em segundo plano e instala ao fechar
 // (ou na hora, se a pessoa clicar em "Reiniciar" no aviso do Xodó'S)
 let updateReady = false;

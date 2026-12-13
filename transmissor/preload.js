@@ -5,11 +5,12 @@ if (location.origin === 'https://mariitcastro.github.io' && location.pathname.st
   let onPcm = null, onEnded = null, onUpdate = null;
   ipcRenderer.on('xd:update-ready', () => { if (onUpdate) onUpdate(); });
   let onNotifClick = null; ipcRenderer.on('xd:notify-click', (_e, v) => { if (onNotifClick) onNotifClick(v); });
+  let onYt = null; ipcRenderer.on('xd:yt-login', () => { if (onYt) onYt(); });
   let onUpdErr = null; ipcRenderer.on('xd:update-error', (_e, m) => { if (onUpdErr) onUpdErr(String(m || '')); });
   ipcRenderer.on('xd:pcm', (_e, chunk) => { if (onPcm) onPcm(chunk); });
   ipcRenderer.on('xd:audio-ended', (_e, why) => { if (onEnded) onEnded(String(why || '')); });
   contextBridge.exposeInMainWorld('xodosDesktop', {
-    version: 3,
+    version: 4,
     appVersion: () => ipcRenderer.invoke('xd:version'),
     sources: () => ipcRenderer.invoke('xd:sources'),
     choose: id => ipcRenderer.invoke('xd:choose', String(id || '')),
@@ -22,6 +23,8 @@ if (location.origin === 'https://mariitcastro.github.io' && location.pathname.st
     notify: o => ipcRenderer.invoke('xd:notify', { title: String(o && o.title || ''), body: String(o && o.body || ''), view: o && o.view ? { kind: String(o.view.kind || ''), id: String(o.view.id || '') } : null }),
     onNotifyClick: cb => { onNotifClick = typeof cb === 'function' ? cb : null; },
     show: () => ipcRenderer.invoke('xd:show'),
+    ytLogin: () => ipcRenderer.invoke('xd:yt-login'),
+    onYtLogin: cb => { onYt = typeof cb === 'function' ? cb : null; },
     onUpdateError: cb => { onUpdErr = typeof cb === 'function' ? cb : null; }
   });
 }
