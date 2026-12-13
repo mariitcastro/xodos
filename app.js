@@ -4122,7 +4122,10 @@ setInterval(async () => {
   if (now - stall.since < 5000 || stall.warned === scr) return;
   stall.warned = scr;
   const name = scr._win && scr._win !== 'janela' ? '"' + scr._win + '"' : 'a janela que você está transmitindo';
-  toast('A imagem parou pra quem está assistindo: ' + name + ' parece ter minimizado ou parado de desenhar (o som continua). Nos jogos, use o modo "Janela sem bordas" (Borderless) em vez de "Tela cheia", ou transmita a Tela inteira.', 12000);
+  const browser = /chrome|edge|firefox|opera|brave|navegador|youtube|netflix|prime video|disney|max\b/i.test(scr._win || '');
+  toast(browser
+    ? 'A imagem parou pra quem está assistindo: o navegador para de desenhar o vídeo quando fica todo coberto pelo Xodó\'S (o som continua). Deixe um pedacinho do navegador aparecendo (Xodó\'S sem maximizar, um ao lado do outro) ou transmita a Tela inteira.'
+    : 'A imagem parou pra quem está assistindo: ' + name + ' parece ter minimizado ou parado de desenhar (o som continua). Nos jogos, use o modo "Janela sem bordas" (Borderless) em vez de "Tela cheia", ou transmita a Tela inteira.', 14000);
   window.__xodosReport && window.__xodosReport('diag stall win focus=' + document.hasFocus());
 }, 2000);
 function stopScreen() {
