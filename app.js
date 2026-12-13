@@ -1655,6 +1655,11 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 36, date: '13/12/2026', title: 'Assistir junto', items: [
+    ['📺', 'Novo botão "Assistir junto" nas salas de voz e ligações: cole um link do YouTube e o vídeo toca sincronizado pra todo mundo'],
+    ['🎬', 'Cada um assiste no próprio aparelho, com qualidade cheia, e não trava quando quem começou troca de janela'],
+    ['⏯️', 'Qualquer um pode dar play, pausar, pular ou trocar o vídeo; o volume é só seu'],
+    ['🪟', 'Saiu da sala pra outro canal? O vídeo continua numa janelinha no canto']] },
   { id: 35, date: '13/12/2026', title: 'Aviso de imagem parada', items: [
     ['🎮', 'Se a imagem da sua transmissão parar pra quem assiste (o jogo minimizou ao vir pro Xodó\'S), aparece um aviso explicando como resolver']] },
   { id: 34, date: '13/12/2026', title: 'Tela cheia que não fecha sozinha', items: [
@@ -3118,6 +3123,7 @@ function joinLobby() {
     .on('broadcast', { event: 'fp' }, ({ payload }) => onFp(payload))
     .on('broadcast', { event: 'sig' }, ({ payload }) => { if (V.peer && V.peer.handle) V.peer.handle(payload); })
     .on('broadcast', { event: 'ring' }, ({ payload }) => onRing(payload))
+    .on('broadcast', { event: 'wt' }, ({ payload }) => onWt(payload))
     .subscribe(status => { if (status === 'SUBSCRIBED') track(); });
 }
 const oldWarned = new Set();
@@ -3210,6 +3216,7 @@ function callControls(opts = {}) {
         V.cam && /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ? el('button', { class: 'btn', 'aria-label': 'Trocar câmera', onclick: flipCam }, icon('i-swap'), lbl('Virar câmera')) : null,
         el('button', { class: 'btn' + (V.screen ? ' on' : ''), onclick: toggleScreen }, icon('i-screen'), lbl(V.screen ? 'Parar tela' : 'Compartilhar tela')),
         V.screen ? el('button', { class: 'btn', 'aria-label': 'Trocar tela', onclick: switchScreen }, icon('i-swap'), lbl('Trocar tela')) : null,
+        el('button', { class: 'btn' + (V.wt ? ' on' : ''), 'aria-label': 'Assistir junto', onclick: openWatchTogether }, icon('i-tv'), lbl(V.wt ? 'Trocar vídeo' : 'Assistir junto')),
         V.screen ? el('button', { class: 'btn q-btn', 'aria-label': 'Qualidade da transmissão', onclick: openShareQuality }, el('b', { class: 'q-hd', text: 'HD' }), lbl('Qualidade')) : null,
         opts.chat ? el('button', { class: 'btn chat-toggle' + (V.chatOpen ? ' on' : ''), 'aria-label': 'Chat da sala', onclick: () => toggleRoomChat() }, icon('i-chat'), lbl('Chat'), el('span', { class: 'cbadge', hidden: !V.chatUnread, text: V.chatUnread })) : null,
         el('button', { class: 'btn', 'aria-label': 'Configurar voz', onclick: openVoiceSettings }, icon('i-gear'), lbl('Áudio')),
@@ -3260,6 +3267,7 @@ function renderRoom() {
   };
   if (here && V.screen) { addScreen(V.screen, 'Sua tela', true); const vw = viewersOf(st.uid); screens.lastChild.append(el('span', { class: 'watch-chip', title: vw.length ? 'Assistindo: ' + vw.map(nameOf).join(', ') : 'Ninguém assistindo ainda', text: '👀 ' + vw.length + (vw.length === 1 ? ' assistindo' : ' assistindo') })); }
   if (here) for (const [uid, s] of V.screens) if (!hiddenScreens.has(uid)) addScreen(s, 'Tela de ' + nameOf(uid), V.deaf, uid);
+  if (here && V.wt) screens.prepend(el('div', { class: 'screen wt-slot', 'data-focus': 's:wt' }));
   const closed = here ? people.filter(([uid, p]) => uid !== st.uid && p.sharing && hiddenScreens.has(uid)) : [];
   const closedRow = closed.length ? el('div', { class: 'closed-screens', 'aria-label': 'Transmissões fechadas' }, ...closed.map(([uid]) =>
     el('button', { class: 'closed-pill', title: 'Assistir a tela de ' + nameOf(uid), onclick: () => openScreenView(uid) },
@@ -3418,10 +3426,12 @@ async function joinRoomNow(id) {
     if (!V.peer.open) { V.chain.raw.getTracks().forEach(t => t.stop()); V.chain = null; V.mic = null; return toast('Não deu para conectar a voz agora. Confira a internet e tente de novo.'); }
   }
   V.room = id; V.muted = false; if (V.deaf) V.deaf = false;
+  setTimeout(() => { if (V.room === id && !V.wt) wtSend('ask'); }, 2500);
   watch(V.mic, st.uid);
   track(); chime([440, 660]); renderVoicePanel(); if (isDmRoom(id)) { if (!(st.view && st.view.kind === 'dm' && st.view.id === id.slice(3))) setView({ kind: 'dm', id: id.slice(3) }); else drawDmCall(); } else openRoom(id);
 }
 function leaveRoom(quiet) {
+  if (V.wt) wtEnd();
   hiddenScreens.clear(); V.focus = null;
   for (const key of [...V.calls.keys()]) closeVCall(key);
   for (const uid of [...V.screenAudio.keys()]) cleanupScreenAudio(uid);
@@ -3434,6 +3444,183 @@ function leaveRoom(quiet) {
   V.chain = null; V.mic = null; V.screen = null; V.room = null; V.screens.clear(); delete meters[st.uid];
   track(); if (!quiet) chime([660, 440]);
   renderVoicePanel(); renderSide(); drawDmCall(); refreshRoomView();
+}
+/* ---------------- assistir junto: vídeo do YouTube tocando sincronizado pra todo mundo da sala ----------------
+   Cada um assiste no próprio aparelho (qualidade cheia, sem gastar a internet de quem começou).
+   Play, pausa, pular e trocar de vídeo vão pelo canal "lobby" só para quem está na mesma sala. */
+const wtNow = s => s.t + (s.playing ? (performance.now() - s.at) / 1000 : 0);
+const wtVol = () => { try { const x = localStorage.getItem('xodos-wt-vol'); return x != null && +x >= 0 && +x <= 100 ? +x : 70; } catch { return 70; } };
+const roomPeople = () => Object.entries(st.presence).filter(([u, p]) => u !== st.uid && p.room === V.room && roomAllows(u)).map(([u]) => u);
+function wtSend(a, extra = {}, to) {
+  if (!st.lobby || !V.room) return;
+  const rcpt = to || roomPeople(); if (!rcpt.length) return;
+  st.lobby.send({ type: 'broadcast', event: 'wt', payload: { a, room: V.room, from: st.uid, to: rcpt, ...extra } });
+}
+const wtPayload = () => ({ vid: V.wt.vid, playing: V.wt.playing, t: Math.round(wtNow(V.wt) * 10) / 10, by: V.wt.by });
+function wtLeader() { if (!V.wt) return null; const here = [st.uid, ...roomPeople()]; return V.wt.by && here.includes(V.wt.by) ? V.wt.by : here.sort()[0]; }
+// eu mexi: aplica aqui e manda pra sala
+function wtAct(ch) {
+  const s = V.wt || {}; const cur = V.wt ? wtNow(V.wt) : 0;
+  const n = { vid: ch.vid || s.vid, playing: ch.playing != null ? ch.playing : !!s.playing, t: ch.t != null ? ch.t : (ch.vid && ch.vid !== s.vid ? 0 : cur), at: performance.now(), by: st.uid };
+  wtApply(n); wtSend('set', wtPayload());
+}
+function wtNote(txt) { const p = V.wtp; if (!p) return; p.note.textContent = txt; p.note.hidden = false; clearTimeout(p.noteT); p.noteT = setTimeout(() => { p.note.hidden = true; }, 2600); }
+function onWt(pl) {
+  if (!pl || !V.room || pl.room !== V.room || !Array.isArray(pl.to) || !pl.to.includes(st.uid) || pl.from === st.uid) return;
+  if (!(st.presence[pl.from] && st.presence[pl.from].room === V.room) || !roomAllows(pl.from)) return;
+  if (pl.a === 'ask') { if (V.wt) wtSend('set', { ...wtPayload(), sync: 1 }, [pl.from]); return; }
+  if (pl.a === 'stop') { if (V.wt) { wtEnd(); toast(nameOf(pl.from) + ' encerrou o Assistir junto'); } return; }
+  if (pl.a !== 'set' || typeof pl.vid !== 'string' || !/^[\w-]{11}$/.test(pl.vid)) return;
+  const t = Math.max(0, Math.min(86400, +pl.t || 0)), playing = !!pl.playing, old = V.wt;
+  if ((pl.hb || pl.sync) && old && old.vid === pl.vid && old.playing === playing && Math.abs(wtNow(old) - t) < 2) return; // já está em sincronia
+  wtApply({ vid: pl.vid, playing, t, at: performance.now(), by: typeof pl.by === 'string' ? pl.by : pl.from });
+  if (pl.hb || pl.sync) return;
+  const who = nameOf(pl.from);
+  if (!old) toast(who + ' começou um vídeo no Assistir junto');
+  else if (old.vid !== pl.vid) wtNote(who + ' trocou o vídeo');
+  else if (old.playing !== playing) wtNote(who + (playing ? ' deu play' : ' pausou'));
+  else wtNote(who + ' pulou pra ' + mmss(t));
+}
+function wtApply(s) {
+  const fresh = !V.wt;
+  V.wt = s;
+  const p = wtPlayer();
+  if (p.ready) wtSync(true);
+  if (fresh) { refreshRoomView(); wtLoop(); }
+  wtDraw();
+}
+// toca/pausa/pula o player para ficar igual ao combinado
+function wtSync(force) {
+  const p = V.wtp, s = V.wt; if (!p || !s || !p.ready) return;
+  const want = wtNow(s), have = p.cur + (p.ps === 1 ? (performance.now() - p.curAt) / 1000 : 0);
+  if (force ? Math.abs(have - want) > 1 : (Math.abs(have - want) > 2 && performance.now() - p.lastSeek > 6000)) { p.cmd('seekTo', [want, true]); p.cur = want; p.curAt = performance.now(); p.lastSeek = performance.now(); }
+  if (s.playing && p.ps !== 1 && p.ps !== 3) p.cmd('playVideo');
+  if (!s.playing && (p.ps === 1 || p.ps === 3)) p.cmd('pauseVideo');
+  if (force && s.playing) { clearTimeout(p.blockT); p.blockT = setTimeout(() => { if (V.wtp === p && V.wt && V.wt.playing && p.ps !== 1 && p.ps !== 3 && !p.muted) { p.muted = true; p.cmd('mute'); p.cmd('playVideo'); wtDraw(); } }, 3500); }
+}
+function wtPlayer() {
+  const s = V.wt; let p = V.wtp;
+  if (p && p.vid === s.vid) return p;
+  const host = p ? p.host : null;
+  if (p) p.kill();
+  const src = `${YT_ORIGIN}/embed/${s.vid}?enablejsapi=1&controls=0&disablekb=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&fs=0&autoplay=${s.playing ? 1 : 0}&start=${Math.floor(wtNow(s))}&origin=${encodeURIComponent(location.origin)}`;
+  const fr = el('iframe', { class: 'wt-frame', src, title: 'Assistir junto', allow: 'autoplay; encrypted-media; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin' });
+  p = { vid: s.vid, fr, ready: false, cur: wtNow(s), curAt: performance.now(), dur: 0, ps: -1, lastSeek: 0, title: '', muted: false, err: '' };
+  p.cmd = (func, args = []) => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), YT_ORIGIN); } catch {} };
+  p.onMsg = e => {
+    if (e.origin !== YT_ORIGIN || e.source !== fr.contentWindow) return;
+    let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
+    if (d.event === 'onReady') { p.ready = true; p.cmd('unMute'); p.cmd('setVolume', [wtVol()]); wtSync(true); }
+    else if (d.event === 'onError') { p.err = 'Esse vídeo não deixa tocar fora do YouTube. Escolha outro em "Trocar vídeo".'; wtDraw(); }
+    else if (d.event === 'onStateChange' || d.event === 'infoDelivery') {
+      const i = d.event === 'onStateChange' ? { playerState: d.info } : (d.info || {});
+      if (i.currentTime != null) { p.cur = +i.currentTime; p.curAt = performance.now(); }
+      if (i.duration) p.dur = +i.duration;
+      if (i.videoData && i.videoData.title) p.title = i.videoData.title;
+      if (i.playerState != null) {
+        p.ps = i.playerState;
+        if (p.ps === 0 && V.wt && V.wt.playing) { V.wt = { ...V.wt, playing: false, t: p.dur || p.cur, at: performance.now() }; } // acabou: fica parado no fim pra todo mundo
+        if (p.ps === 1 && !p.started) { p.started = true; wtSync(true); }
+      }
+    }
+  };
+  addEventListener('message', p.onMsg);
+  fr.addEventListener('load', () => { const hi = () => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_ORIGIN); } catch {} }; hi(); setTimeout(hi, 400); setTimeout(hi, 1200); setTimeout(hi, 3000); });
+  p.kill = () => { removeEventListener('message', p.onMsg); clearTimeout(p.blockT); clearTimeout(p.noteT); p.cmd('pauseVideo'); fr.remove(); };
+  V.wtp = p;
+  wtBuildHost(p, host);
+  return p;
+}
+function wtBuildHost(p, oldHost) {
+  const host = oldHost || el('div', { class: 'wt-host', role: 'region', 'aria-label': 'Assistir junto' });
+  const shield = el('button', { class: 'wt-shield', 'aria-label': 'Play ou pausa', onclick: () => { if (V.wtp && V.wtp.muted) { V.wtp.muted = false; V.wtp.cmd('unMute'); V.wtp.cmd('setVolume', [wtVol()]); wtDraw(); return; } V.wt && wtAct({ playing: !V.wt.playing }); }, ondblclick: () => wtFull() });
+  p.note = el('div', { class: 'wt-note', hidden: true });
+  p.msg = el('div', { class: 'wt-msg', hidden: true });
+  p.unmute = el('button', { class: 'wt-unmute', hidden: true, onclick: e => { e.stopPropagation(); p.muted = false; p.cmd('unMute'); p.cmd('setVolume', [wtVol()]); wtDraw(); } }, icon('i-speaker'), 'Clique pra ligar o som');
+  p.playBtn = el('button', { class: 'wt-btn wt-play', 'aria-label': 'Play ou pausa', onclick: () => V.wt && wtAct({ playing: !V.wt.playing }) });
+  p.time = el('span', { class: 'wt-time', text: '0:00' });
+  p.seek = el('input', { type: 'range', class: 'wt-seek', min: '0', max: '1', step: '1', value: '0', 'aria-label': 'Posição do vídeo' });
+  p.seek.oninput = () => { p.dragging = true; p.time.textContent = mmss(+p.seek.value) + ' / ' + mmss(p.dur || 0); };
+  p.seek.onchange = () => { p.dragging = false; wtAct({ t: +p.seek.value }); };
+  const vol = el('input', { type: 'range', class: 'wt-vol', min: '0', max: '100', step: '1', value: String(wtVol()), 'aria-label': 'Volume (só pra você)', title: 'Volume (só pra você)' });
+  vol.oninput = () => { try { localStorage.setItem('xodos-wt-vol', vol.value); } catch {} V.wtp && V.wtp.cmd('setVolume', [+vol.value]); if (V.wtp && V.wtp.muted && +vol.value > 0) { V.wtp.muted = false; V.wtp.cmd('unMute'); } };
+  p.title_ = el('button', { class: 'wt-title', title: 'Ir para a sala', onclick: () => V.room && joinRoom(V.room) });
+  host.replaceChildren(
+    el('div', { class: 'wt-video' }, p.fr, shield, p.note, p.msg, p.unmute),
+    el('div', { class: 'wt-bar' },
+      p.playBtn, p.time, p.seek,
+      el('span', { class: 'wt-volbox' }, icon('i-speaker'), vol),
+      el('button', { class: 'wt-btn', 'aria-label': 'Trocar vídeo', title: 'Trocar vídeo', onclick: openWatchTogether }, icon('i-swap')),
+      el('button', { class: 'wt-btn', 'aria-label': 'Tela cheia', title: 'Tela cheia', onclick: wtFull }, icon('i-full')),
+      el('button', { class: 'wt-btn danger', 'aria-label': 'Encerrar pra todo mundo', title: 'Encerrar pra todo mundo', onclick: () => { wtSend('stop'); wtEnd(); } }, icon('i-x'))),
+    p.title_);
+  if (!host.isConnected) document.body.append(host);
+  p.host = host;
+}
+function wtFull() { const p = V.wtp; if (!p) return; if (document.fullscreenElement === p.host) document.exitFullscreen().catch(() => {}); else if (p.host.requestFullscreen) p.host.requestFullscreen().catch(() => {}); }
+function wtDraw() {
+  const p = V.wtp, s = V.wt; if (!p || !s) return;
+  const now = Math.min(wtNow(s), p.dur || Infinity);
+  p.playBtn.textContent = s.playing ? '❚❚' : '▶'; p.playBtn.setAttribute('aria-label', s.playing ? 'Pausar pra todo mundo' : 'Dar play pra todo mundo');
+  if (!p.dragging) { p.seek.max = String(Math.max(1, Math.floor(p.dur || 0))); p.seek.value = String(Math.floor(now)); p.time.textContent = mmss(now) + (p.dur ? ' / ' + mmss(p.dur) : ''); }
+  p.title_.textContent = p.title || 'Assistir junto';
+  p.msg.hidden = !p.err; p.msg.textContent = p.err;
+  p.unmute.hidden = !p.muted;
+  p.host.classList.toggle('paused', !s.playing);
+}
+// o player fica fora da sala (pra não recarregar a cada redesenho) e se encaixa no espaço reservado nela
+function wtLoop() {
+  if (V.wtLoopOn) return; V.wtLoopOn = true;
+  let last = 0;
+  const tick = ts => {
+    const p = V.wtp; if (!p || !V.wt) { V.wtLoopOn = false; return; }
+    const h = p.host, slot = document.querySelector('.wt-slot');
+    if (document.fullscreenElement === h) { h.className = 'wt-host full'; h.style.cssText = ''; }
+    else if (slot && slot.getClientRects().length) {
+      const r = slot.getBoundingClientRect();
+      h.className = 'wt-host docked'; h.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+    } else {
+      const mini = document.querySelector('#mini');
+      h.className = 'wt-host float'; h.style.cssText = mini ? `bottom:calc(${mini.getBoundingClientRect().height + 108}px + env(safe-area-inset-bottom, 0px))` : '';
+    }
+    h.classList.toggle('paused', !V.wt.playing);
+    if (ts - last > 250) { last = ts; wtDraw(); }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function wtEnd() {
+  const p = V.wtp; V.wt = null; V.wtp = null;
+  if (p) { if (document.fullscreenElement === p.host) document.exitFullscreen().catch(() => {}); p.kill(); p.host.remove(); }
+  refreshRoomView();
+}
+// de tempos em tempos quem comanda manda a posição, e cada um corrige se escorregou
+setInterval(() => {
+  if (!V.wt || !V.room) return;
+  wtSync(false);
+  if (V.wt.playing && wtLeader() === st.uid && V.wtp && V.wtp.ready) wtSend('set', { ...wtPayload(), hb: 1 });
+}, 4000);
+function openWatchTogether() {
+  if (!V.room) return toast('Entre numa sala de voz ou ligação primeiro.');
+  const link = el('input', { class: 'input', placeholder: 'Cole aqui o link do YouTube' });
+  const q = el('input', { class: 'input', placeholder: 'Ou procure: nome do vídeo' });
+  const searchA = el('a', { class: 'btn small', target: '_blank', rel: 'noopener noreferrer', href: 'https://www.youtube.com/' }, 'Procurar no YouTube');
+  q.oninput = () => { searchA.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q.value.trim()); };
+  const msg = el('small', { class: 'muted' });
+  let close = null;
+  const go = () => {
+    const r = ytParse(link.value);
+    if (!r) { msg.textContent = 'Esse link não parece do YouTube. No vídeo, toque em Compartilhar → Copiar link.'; return; }
+    wtAct({ vid: r.id, t: r.start, playing: true });
+    close && close(); if (st.view && !(st.view.kind === 'room' && st.view.id === V.room) && !inDmCallView()) joinRoom(V.room);
+  };
+  link.onkeydown = e => { if (e.key === 'Enter') go(); };
+  close = modal(V.wt ? 'Trocar vídeo' : 'Assistir junto', el('div', { class: 'field', style: 'gap:12px' },
+    el('p', { class: 'muted', style: 'margin:0', text: 'O vídeo toca ao mesmo tempo pra todo mundo da sala, cada um no seu aparelho, com qualidade cheia. Qualquer um pode dar play, pausar e pular.' }),
+    el('div', { class: 'upload-row' }, q, searchA),
+    field('Link do YouTube', link), msg,
+    el('button', { class: 'btn primary', onclick: go }, icon('i-tv'), V.wt ? 'Trocar pra todo mundo' : 'Assistir com a sala')));
+  setTimeout(() => link.focus(), 50);
 }
 /* ---------------- ligação no privado: uma "sala" só das duas pessoas da conversa ---------------- */
 const isDmRoom = r => typeof r === 'string' && r.startsWith('dm:');
@@ -3545,6 +3732,7 @@ function drawDmCall() {
   if (oc && theirs) people.append(tile(camVideo(other, oc), nameOf(other), 'cam', [], other));
   else people.append(person(op, other, theirs));
   stage.append(people);
+  if (mine && V.wt) stage.prepend(el('div', { class: 'dmc-v scr wt-slot' }));
   stage.classList.toggle('has-scr', !!stage.querySelector('.dmc-v.scr'));
   const reopen = pp && pp.room === r && pp.sharing && hiddenScreens.has(other)
     ? el('button', { class: 'closed-pill', onclick: () => openScreenView(other) }, avatarEl(op, 26), el('span', { class: 'cp-name', text: nameOf(other) }), el('span', { class: 'live', text: 'AO VIVO' }), el('span', { class: 'cp-go' }, icon('i-screen'), 'Assistir')) : null;
