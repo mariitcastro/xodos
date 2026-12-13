@@ -74,9 +74,9 @@ function fmtTime(ts) {
   return d.toLocaleDateString('pt-BR') + ' ' + t;
 }
 let toastTimer;
-function toast(msg) {
+function toast(msg, ms = 3800) {
   let t = $('.toast'); if (!t) { t = el('div', { class: 'toast', role: 'status' }); document.body.append(t); }
-  t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 3800);
+  t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, ms);
 }
 function linkify(text) {
   const out = []; let last = 0; const re = /https?:\/\/[^\s<>"']+/g; let m;
@@ -1655,6 +1655,8 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 35, date: '13/12/2026', title: 'Aviso de imagem parada', items: [
+    ['🎮', 'Se a imagem da sua transmissão parar pra quem assiste (o jogo minimizou ao vir pro Xodó\'S), aparece um aviso explicando como resolver']] },
   { id: 34, date: '13/12/2026', title: 'Tela cheia que não fecha sozinha', items: [
     ['🖥️', 'Quem assiste uma transmissão em tela cheia não sai mais dela quando alguém entra na sala, muta ou quando quem transmite volta pro Xodó\'S']] },
   { id: 33, date: '13/12/2026', title: 'Spotify no perfil', items: [
@@ -3956,6 +3958,7 @@ async function desktopGrab(pr) {
   if (!src) { const e = new Error('cancelado'); e.name = 'AbortError'; throw e; }
   await window.xodosDesktop.choose(src.id);
   const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: pr.fps, max: pr.fps }, width: { ideal: pr.w, max: pr.w }, height: { ideal: pr.h, max: pr.h } }, audio: false });
+  stream._win = src.screen ? '' : String(src.name || 'janela');
   const mode = shareAudioMode();
   stopDesktopAudio();
   if (mode === 'none') return stream;
@@ -4101,6 +4104,27 @@ async function tuneScreenSender(call) {
     } catch (e) { console.warn('ajuste da transmissão', e); }
   }
 }
+// a imagem parou de sair (o jogo minimizou ao vir pro Xodó'S, por exemplo) mas o som continua: avisa quem transmite
+const stall = { frames: -1, since: 0, warned: null };
+setInterval(async () => {
+  const scr = V.screen; if (!scr) { stall.frames = -1; stall.warned = null; return; }
+  const vt = scr.getVideoTracks()[0]; if (!vt) return;
+  const isWin = scr._win != null ? !!scr._win : (vt.getSettings && vt.getSettings().displaySurface === 'window');
+  if (!isWin) return;
+  let total = 0, any = false;
+  for (const c of V.calls.values()) {
+    if (!c._key || !c._key.endsWith('screen-out') || !c._ok || !c.peerConnection) continue;
+    try { (await c.peerConnection.getStats()).forEach(r => { if (r.type === 'outbound-rtp' && r.kind === 'video') { total += r.framesEncoded || 0; any = true; } }); } catch {}
+  }
+  if (!any || V.screen !== scr) { stall.frames = -1; return; }
+  const now = Date.now();
+  if (total !== stall.frames) { stall.frames = total; stall.since = now; return; }
+  if (now - stall.since < 5000 || stall.warned === scr) return;
+  stall.warned = scr;
+  const name = scr._win && scr._win !== 'janela' ? '"' + scr._win + '"' : 'a janela que você está transmitindo';
+  toast('A imagem parou pra quem está assistindo: ' + name + ' parece ter minimizado ou parado de desenhar (o som continua). Nos jogos, use o modo "Janela sem bordas" (Borderless) em vez de "Tela cheia", ou transmita a Tela inteira.', 12000);
+  window.__xodosReport && window.__xodosReport('diag stall win focus=' + document.hasFocus());
+}, 2000);
 function stopScreen() {
   if (!V.screen) return;
   V.screen.getTracks().forEach(t => t.stop()); V.screen = null; stopDesktopAudio(); dropSelfPreview(); refreshIncoming();
