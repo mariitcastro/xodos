@@ -1641,3 +1641,37 @@ body.resizing iframe, body.resizing video { pointer-events: none; }
 .wt-host.float .wt-btn.danger { display: none; }
 .wt-cc { font-size: 11px; letter-spacing: .02em; opacity: .7; }
 .wt-cc.on { background: #fff; color: #111; opacity: 1; }
+
+/* coleção Olimpo: molduras e enfeites dos 12 deuses + Hades (estáticos nas listas, animados no perfil, na prévia e ao passar o mouse) */
+.av .fr-ozeus { background-image: url(assets/olimpo/fr-zeus.svg); } :is(.pc-av, .mini-prev, .frame-opt, .av:hover) > .av .fr-ozeus, .av:hover > .fr-ozeus { background-image: url(assets/olimpo/fr-zeus-a.svg); }
+.deco-img.dimg-ozeus { background-image: url(assets/olimpo/d-zeus.svg); } :is(.pc-av, .mini-prev, .deco-opt, .av:hover) .dimg-ozeus { background-image: url(assets/olimpo/d-zeus-a.svg); }
+.av .fr-ohera { background-image: url(assets/olimpo/fr-hera.svg); } :is(.pc-av, .mini-prev, .frame-opt, .av:hover) > .av .fr-ohera, .av:hover > .fr-ohera { background-image: url(assets/olimpo/fr-hera-a.svg); }
+.deco-img.dimg-ohera { background-image: url(assets/olimpo/d-hera.svg); } :is(.pc-av, .mini-prev, .deco-opt, .av:hover) .dimg-ohera { background-image: url(assets/olimpo/d-hera-a.svg); }
+.av .fr-oposeidon { background-image: url(assets/olimpo/fr-poseidon.svg); } :is(.pc-av, .mini-prev, .frame-opt, .av:hover) > .av .fr-oposeidon, .av:hover > .fr-oposeidon { background-image: url(assets/olimpo/fr-poseidon-a.svg); }
+.deco-img.dimg-oposeidon { background-image: url(assets/olimpo/d-poseidon.svg); } :is(.pc-av, .mini-prev, .deco-opt, .av:hover) .dimg-oposeidon { background-image: url(assets/olimpo/d-poseidon-a.svg); }
+.av .fr-odemeter { background-image: url(assets/olimpo/fr-demeter.svg); } :is(.pc-av, .mini-prev, .frame-opt, .av:hover) > .av .fr-odemeter, .av:hover > .fr-odemeter { background-image: url(assets/olimpo/fr-demeter-a.svg); }
+.deco-img.dimg-odemeter { background-image: url(assets/olimpo/d-demeter.svg); } :is(.pc-av, .mini-prev, .deco-opt, .av:hover) .dimg-odemeter { background-image: url(assets/olimpo/d-demeter-a.svg); }
+.av .fr-oatena { background-image: url(assets/olimpo/fr-atena.svg); } :is(.pc-av, .mini-prev, .frame-opt, .av:hover) > .av .fr-oatena, .av:hover > .fr-oatena { background-image: url(assets/olimpo/fr-atena-a.svg); }
+.deco-img.dimg-oatena { background-image: url(assets/olimpo/d-atena.svg); } :is(.pc-av, .mini-prev, .deco-opt, .av:hover) .dimg-oatena { background-image: url(assets/olimpo/d-atena-a.svg); }
+.av .fr-oapolo { background-image: url(assets/olimpo/fr-apolo.svg); } :is(.pc-av, .mini-prev, .frame-opt, .av:hover) > .av .fr-oapolo, .av:hover > .fr-oapolo { background-image: url(assets/olimpo/fr-apolo-a.svg); }
+.deco-img.dimg-oapolo { background-image: url(assets/olimpo/d-apolo.svg); } :is(.pc-av, .mini-prev, .deco-opt, .av:hover) .dimg-oapolo { background-image: url(assets/olimpo/d-apolo-a.svg); }
+.av .fr-oartemis { background-image: url(assets/olimpo/fr-artemis.svg); } :is(.pc-av, .mini-prev, .frame-opt, .av:hover) > .av .fr-oartemis, .av:hover > .fr-oartemis { background-image: url(assets/olimpo/fr-artemis-a.svg); }
+.deco-img.dimg-oartemis { background-image: url(assets/olimpo/d-artemis.svg); } :is(.pc-av, .mini-prev, .deco-opt, .av:hover) .dimg-oartemis { background-image: url(assets/olimpo/d-artemis-a.svg); }
+.av .fr-oares { background-image: url(assets/olimpo/fr-ares.svg); } :is(.pc-av, .mini-prev, .frame-opt, .av:hover) > .av .fr-oares, .av:hover > .fr-oares { background-image: url(assets/olimpo/fr-ares-a.svg); }
+.deco-img.dimg-oares { background-image: url(assets/olimpo/d-ares.svg); } :is(.pc-av, .mini-prev, .deco-opt, .av:hover) .dimg-oares { background-image: url(assets/olimpo/d-ares-a.svg); }
+.av .fr-oafrodite { background-image: url(assets/olimpo/fr-afrodite.svg); } :is(.pc-av, .mini-prev, .frame-opt, .av:hover) > .av .fr-oafrodite, .av:hover > .fr-oafrodite { background-image: url(assets/olimpo/fr-afrodite-a.svg); }
+.deco-img.dimg-oafrodite { background-image: url(assets/olimpo/d-afrodite.svg); } :is(.pc-av, .mini-prev, .deco-opt, .av:hover) .dimg-oafrodite { background-image: url(assets/olimpo/d-afrodite-a.svg); }
+.av .fr-ohefesto { background-image: url(assets/olimpo/fr-hefesto.svg); } :is(.pc-av, .mini-prev, .frame-opt, .av:hover) > .av .fr-ohefesto, .av:hover > .fr-ohefesto { background-image: url(assets/olimpo/fr-hefesto-a.svg); }
+.deco-img.dimg-ohefesto { background-image: url(assets/olimpo/d-hefesto.svg); } :is(.pc-av, .mini-prev, .deco-opt, .av:hover) .dimg-ohefesto { background-image: url(assets/olimpo/d-hefesto-a.svg); }
+.av .fr-ohermes { background-image: url(assets/olimpo/fr-hermes.svg); } :is(.pc-av, .mini-prev, .frame-opt, .av:hover) > .av .fr-ohermes, .av:hover > .fr-ohermes { background-image: url(assets/olimpo/fr-hermes-a.svg); }
+.deco-img.dimg-ohermes { background-image: url(assets/olimpo/d-hermes.svg); } :is(.pc-av, .mini-prev, .deco-opt, .av:hover) .dimg-ohermes { background-image: url(assets/olimpo/d-hermes-a.svg); }
+.av .fr-odionisio { background-image: url(assets/olimpo/fr-dionisio.svg); } :is(.pc-av, .mini-prev, .frame-opt, .av:hover) > .av .fr-odionisio, .av:hover > .fr-odionisio { background-image: url(assets/olimpo/fr-dionisio-a.svg); }
+.deco-img.dimg-odionisio { background-image: url(assets/olimpo/d-dionisio.svg); } :is(.pc-av, .mini-prev, .deco-opt, .av:hover) .dimg-odionisio { background-image: url(assets/olimpo/d-dionisio-a.svg); }
+.av .fr-ohades { background-image: url(assets/olimpo/fr-hades.svg); } :is(.pc-av, .mini-prev, .frame-opt, .av:hover) > .av .fr-ohades, .av:hover > .fr-ohades { background-image: url(assets/olimpo/fr-hades-a.svg); }
+.deco-img.dimg-ohades { background-image: url(assets/olimpo/d-hades.svg); } :is(.pc-av, .mini-prev, .deco-opt, .av:hover) .dimg-ohades { background-image: url(assets/olimpo/d-hades-a.svg); }
+.av .deco-ozeus, .av .deco-ohera, .av .deco-oposeidon, .av .deco-odemeter, .av .deco-oatena, .av .deco-oapolo, .av .deco-oartemis, .av .deco-oares, .av .deco-oafrodite, .av .deco-ohefesto, .av .deco-ohermes, .av .deco-odionisio, .av .deco-ohades { top: -18%; right: -20%; transform: rotate(8deg); width: calc(var(--s) * .52); height: calc(var(--s) * .52); }
+.av .frame[class*='fr-o'] { inset: -21%; }
+.olimpo-title { background: linear-gradient(90deg, #facc15, #f472b6, #38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.olimpo-grid .frame-opt, .olimpo-grid .deco-opt { background: radial-gradient(120% 100% at 50% 0%, #2a1645, #120a1f); border-color: color-mix(in srgb, #facc15 35%, transparent); }
+.olimpo-grid :is(.frame-opt, .deco-opt) small { color: #fde68a; font-weight: 700; }
+.olimpo-grid :is(.frame-opt, .deco-opt).on { border-color: #facc15; box-shadow: 0 0 0 3px rgba(250, 204, 21, .25), 0 0 18px rgba(250, 204, 21, .35); }
