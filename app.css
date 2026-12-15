@@ -1675,3 +1675,24 @@ body.resizing iframe, body.resizing video { pointer-events: none; }
 .olimpo-grid .frame-opt, .olimpo-grid .deco-opt { background: radial-gradient(120% 100% at 50% 0%, #2a1645, #120a1f); border-color: color-mix(in srgb, #facc15 35%, transparent); }
 .olimpo-grid :is(.frame-opt, .deco-opt) small { color: #fde68a; font-weight: 700; }
 .olimpo-grid :is(.frame-opt, .deco-opt).on { border-color: #facc15; box-shadow: 0 0 0 3px rgba(250, 204, 21, .25), 0 0 18px rgba(250, 204, 21, .35); }
+
+/* coleção Olimpo: efeitos do perfil (duas camadas de partículas + aura neon pulsando) */
+@keyframes xd-aura { 0%, 100% { opacity: .35; } 50% { opacity: .85; } }
+@keyframes xd-zap { 0%, 88%, 100% { opacity: 0; } 89% { opacity: .7; } 90.5% { opacity: .1; } 92% { opacity: .55; } 95% { opacity: 0; } }
+.pc-fx[class*='fx-o']::after { content: ''; position: absolute; inset: 0; background: radial-gradient(70% 60% at 50% 30%, var(--aura), transparent 75%); mix-blend-mode: screen; animation: xd-aura 3.2s ease-in-out infinite; }
+.pc-fx.fx-ozeus::before { content: ''; position: absolute; inset: 0; z-index: 1; background: radial-gradient(90% 70% at 70% 10%, #e0f2fe, rgba(56, 189, 248, .4) 45%, transparent 75%); animation: xd-zap 6.5s linear infinite; }
+.fx-box.fx-olimpo { background: radial-gradient(120% 100% at 50% 0%, #3b1d5e, #140a22) !important; }
+@media (prefers-reduced-motion: reduce) { .pc-fx[class*='fx-o']::after, .pc-fx[class*='fx-o']::before { animation: none; } }
+.pc-fx.fx-ozeus { --aura: #38bdf8; } .pc-fx.fx-ozeus .l1 { background-image: url(assets/olimpo/fx-zeus-1.svg); } .pc-fx.fx-ozeus .l2 { background-image: url(assets/olimpo/fx-zeus-2.svg); }
+.pc-fx.fx-ohera { --aura: #8b5cf6; } .pc-fx.fx-ohera .l1 { background-image: url(assets/olimpo/fx-hera-1.svg); } .pc-fx.fx-ohera .l2 { background-image: url(assets/olimpo/fx-hera-2.svg); }
+.pc-fx.fx-oposeidon { --aura: #0ea5e9; } .pc-fx.fx-oposeidon .l1 { background-image: url(assets/olimpo/fx-poseidon-1.svg); } .pc-fx.fx-oposeidon .l2 { background-image: url(assets/olimpo/fx-poseidon-2.svg); }
+.pc-fx.fx-odemeter { --aura: #84cc16; } .pc-fx.fx-odemeter .l1 { background-image: url(assets/olimpo/fx-demeter-1.svg); } .pc-fx.fx-odemeter .l2 { background-image: url(assets/olimpo/fx-demeter-2.svg); }
+.pc-fx.fx-oatena { --aura: #60a5fa; } .pc-fx.fx-oatena .l1 { background-image: url(assets/olimpo/fx-atena-1.svg); } .pc-fx.fx-oatena .l2 { background-image: url(assets/olimpo/fx-atena-2.svg); }
+.pc-fx.fx-oapolo { --aura: #fb923c; } .pc-fx.fx-oapolo .l1 { background-image: url(assets/olimpo/fx-apolo-1.svg); } .pc-fx.fx-oapolo .l2 { background-image: url(assets/olimpo/fx-apolo-2.svg); }
+.pc-fx.fx-oartemis { --aura: #818cf8; } .pc-fx.fx-oartemis .l1 { background-image: url(assets/olimpo/fx-artemis-1.svg); } .pc-fx.fx-oartemis .l2 { background-image: url(assets/olimpo/fx-artemis-2.svg); }
+.pc-fx.fx-oares { --aura: #dc2626; } .pc-fx.fx-oares .l1 { background-image: url(assets/olimpo/fx-ares-1.svg); } .pc-fx.fx-oares .l2 { background-image: url(assets/olimpo/fx-ares-2.svg); }
+.pc-fx.fx-oafrodite { --aura: #ec4899; } .pc-fx.fx-oafrodite .l1 { background-image: url(assets/olimpo/fx-afrodite-1.svg); } .pc-fx.fx-oafrodite .l2 { background-image: url(assets/olimpo/fx-afrodite-2.svg); }
+.pc-fx.fx-ohefesto { --aura: #ea580c; } .pc-fx.fx-ohefesto .l1 { background-image: url(assets/olimpo/fx-hefesto-1.svg); } .pc-fx.fx-ohefesto .l2 { background-image: url(assets/olimpo/fx-hefesto-2.svg); }
+.pc-fx.fx-ohermes { --aura: #14b8a6; } .pc-fx.fx-ohermes .l1 { background-image: url(assets/olimpo/fx-hermes-1.svg); } .pc-fx.fx-ohermes .l2 { background-image: url(assets/olimpo/fx-hermes-2.svg); }
+.pc-fx.fx-odionisio { --aura: #7e22ce; } .pc-fx.fx-odionisio .l1 { background-image: url(assets/olimpo/fx-dionisio-1.svg); } .pc-fx.fx-odionisio .l2 { background-image: url(assets/olimpo/fx-dionisio-2.svg); }
+.pc-fx.fx-ohades { --aura: #4338ca; } .pc-fx.fx-ohades .l1 { background-image: url(assets/olimpo/fx-hades-1.svg); } .pc-fx.fx-ohades .l2 { background-image: url(assets/olimpo/fx-hades-2.svg); }

@@ -179,7 +179,8 @@ const FRAMES = { '': { label: 'Nenhuma' }, neon: { label: 'Neon' }, rgb: { label
   estrelas: { label: 'Estrelas' }, bolhas: { label: 'Oceano' }, neve: { label: 'Neve' }, bengala: { label: 'Natal' }, primavera: { label: 'Primavera' }, verao: { label: 'Verão' }, outono: { label: 'Outono' }, inverno: { label: 'Inverno', head: 1 }, gatinho: { label: 'Gatinho', head: 1 }, anjo: { label: 'Anjinho', head: 1 }, diabinho: { label: 'Diabinho', head: 1 }, lavanda: { label: 'Lavanda & Mirtilo' }, dino: { label: 'Dinossaurinhos' },
   ozeus: { label: 'Zeus', g: 'olimpo' }, ohera: { label: 'Hera', g: 'olimpo' }, oposeidon: { label: 'Poseidon', g: 'olimpo' }, odemeter: { label: 'Deméter', g: 'olimpo' }, oatena: { label: 'Atena', g: 'olimpo' }, oapolo: { label: 'Apolo', g: 'olimpo' }, oartemis: { label: 'Ártemis', g: 'olimpo' }, oares: { label: 'Ares', g: 'olimpo' }, oafrodite: { label: 'Afrodite', g: 'olimpo' }, ohefesto: { label: 'Hefesto', g: 'olimpo' }, ohermes: { label: 'Hermes', g: 'olimpo' }, odionisio: { label: 'Dionísio', g: 'olimpo' }, ohades: { label: 'Hades', g: 'olimpo' } };
 const EFFECTS = { '': { label: 'Nenhum', e: '∅' }, neve: { label: 'Neve', e: '❄️', m: 'fall' }, coracoes: { label: 'Corações', e: '💗', m: 'rise' }, brilhos: { label: 'Brilhos', e: '✨', m: 'twinkle' },
-  petalas: { label: 'Pétalas', e: '🌸', m: 'fall' }, primavera: { label: 'Primavera', e: '🦋', m: 'fall' }, verao: { label: 'Verão', e: '☀️', m: 'twinkle' }, outono: { label: 'Outono', e: '🍂', m: 'fall' }, inverno: { label: 'Inverno', e: '❄️', m: 'fall' }, bolhas: { label: 'Bolhas', e: '🫧', m: 'rise' }, estrelas: { label: 'Estrelas', e: '⭐', m: 'twinkle' }, lavanda: { label: 'Lavanda', e: '🪻', m: 'twinkle' }, dino: { label: 'Dinos', e: '🦕', m: 'twinkle' } };
+  petalas: { label: 'Pétalas', e: '🌸', m: 'fall' }, primavera: { label: 'Primavera', e: '🦋', m: 'fall' }, verao: { label: 'Verão', e: '☀️', m: 'twinkle' }, outono: { label: 'Outono', e: '🍂', m: 'fall' }, inverno: { label: 'Inverno', e: '❄️', m: 'fall' }, bolhas: { label: 'Bolhas', e: '🫧', m: 'rise' }, estrelas: { label: 'Estrelas', e: '⭐', m: 'twinkle' }, lavanda: { label: 'Lavanda', e: '🪻', m: 'twinkle' }, dino: { label: 'Dinos', e: '🦕', m: 'twinkle' },
+  ozeus: { label: 'Zeus', e: '⚡', m: 'fall', g: 'olimpo' }, ohera: { label: 'Hera', e: '🦚', m: 'fall', g: 'olimpo' }, oposeidon: { label: 'Poseidon', e: '🔱', m: 'rise', g: 'olimpo' }, odemeter: { label: 'Deméter', e: '🌾', m: 'fall', g: 'olimpo' }, oatena: { label: 'Atena', e: '🦉', m: 'fall', g: 'olimpo' }, oapolo: { label: 'Apolo', e: '☀️', m: 'twinkle', g: 'olimpo' }, oartemis: { label: 'Ártemis', e: '🌙', m: 'twinkle', g: 'olimpo' }, oares: { label: 'Ares', e: '⚔️', m: 'rise', g: 'olimpo' }, oafrodite: { label: 'Afrodite', e: '🐚', m: 'rise', g: 'olimpo' }, ohefesto: { label: 'Hefesto', e: '🔥', m: 'rise', g: 'olimpo' }, ohermes: { label: 'Hermes', e: '🪽', m: 'fall', g: 'olimpo' }, odionisio: { label: 'Dionísio', e: '🍇', m: 'fall', g: 'olimpo' }, ohades: { label: 'Hades', e: '💀', m: 'rise', g: 'olimpo' } };
 const fxLayer = k => EFFECTS[k] && k ? el('div', { class: 'pc-fx fx-' + k + ' ' + EFFECTS[k].m, 'aria-hidden': 'true' }, el('i', { class: 'l1' }), el('i', { class: 'l2' })) : null;
 const DECO_SEASON = { borboleta: 'Primavera', tulipa: 'Primavera', sol: 'Verão', hibisco: 'Verão', folha: 'Outono', abobora: 'Outono', floco: 'Inverno', boneco: 'Inverno' };
 const PALETTES = [['#FF3E96', '#FF83FA'], ['#FFB3D1', '#FFE3F0'], ['#EE6AA7', '#B865F0'], ['#FF9EC4', '#FFD86B'], ['#C084FC', '#7DD3FC'], ['#FF7A9A', '#FFC2A8'], ['#F472B6', '#FDE68A'], ['#6EE7B7', '#F9A8D4']];
@@ -1657,6 +1658,9 @@ function openSettings(tab = 'perfil') {
 /* ---------------- novidades (patch notes) ---------------- */
 // a mais nova fica em cima; ao publicar algo novo, é só acrescentar um bloco no começo da lista
 const NEWS = [
+  { id: 39, date: '15/12/2026', title: 'Efeitos do Olimpo', items: [
+    ['🏛️', 'Efeitos de perfil dos 12 deuses e de Hades: raios de Zeus, penas de pavão de Hera, bolhas de Poseidon, chamas de Hefesto, almas azuis de Hades e muito mais'],
+    ['✨', 'Cada efeito tem uma aura neon pulsando na cor do deus (e o de Zeus solta relâmpagos!)']] },
   { id: 38, date: '15/12/2026', title: 'Coleção Olimpo', items: [
     ['⚡', 'Molduras e enfeites neon dos 12 deuses do Olimpo e de Hades: Zeus, Hera, Poseidon, Deméter, Atena, Apolo, Ártemis, Ares, Afrodite, Hefesto, Hermes, Dionísio e Hades'],
     ['✨', 'Cada moldura tem coroa de folhas, medalhão com o símbolo do deus e brilhinhos que piscam no seu perfil'],
@@ -1896,8 +1900,11 @@ function profileEditor() {
         avatarEl({ ...fake, style: { ...fake.style, frame: k, deco: '' } }, 52), el('small', { text: f.label })))),
       el('h3', { class: 'section-title', text: 'Efeito do perfil' }),
       el('p', { class: 'muted', style: 'margin:-4px 0 0;font-size:12px', text: 'Uma animação no seu cartão, quando alguém abre o seu perfil.' }),
-      el('div', { class: 'frame-grid' }, ...Object.entries(EFFECTS).map(([k, f]) => el('button', { type: 'button', class: 'frame-opt' + (st_.fx === k ? ' on' : ''), onclick: () => setS('fx', k) },
-        el('div', { class: 'fx-box', style: st_.p && st_.a ? `background:linear-gradient(135deg,${st_.p},${st_.a})` : null }, k ? fxLayer(k) : el('span', { text: '∅' })), el('small', { text: f.e + ' ' + f.label })))));
+      el('div', { class: 'frame-grid' }, ...Object.entries(EFFECTS).filter(([, f]) => !f.g).map(([k, f]) => el('button', { type: 'button', class: 'frame-opt' + (st_.fx === k ? ' on' : ''), onclick: () => setS('fx', k) },
+        el('div', { class: 'fx-box', style: st_.p && st_.a ? `background:linear-gradient(135deg,${st_.p},${st_.a})` : null }, k ? fxLayer(k) : el('span', { text: '∅' })), el('small', { text: f.e + ' ' + f.label })))),
+      el('h3', { class: 'section-title olimpo-title', text: 'Coleção Olimpo · efeitos' }),
+      el('div', { class: 'frame-grid olimpo-grid' }, ...Object.entries(EFFECTS).filter(([, f]) => f.g).map(([k, f]) => el('button', { type: 'button', class: 'frame-opt' + (st_.fx === k ? ' on' : ''), onclick: () => setS('fx', k) },
+        el('div', { class: 'fx-box fx-olimpo' }, fxLayer(k)), el('small', { text: f.label })))));
   };
   const inp = (key, max, ta) => { const i = el(ta ? 'textarea' : 'input', { class: 'input', value: draft[key] || '', maxlength: String(max), rows: ta ? '3' : null }); i.oninput = () => { draft[key] = i.value; refresh(); }; return i; };
   let avatarOrig = null, origRemote = false; // origRemote: GIF que já está salvo (só muda o enquadramento, sem reenviar)
